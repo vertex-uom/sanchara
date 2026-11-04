@@ -154,7 +154,6 @@ All configuration lives in `.env` (copied from [`.env.example`](.env.example)). 
 - **Payments:** `PAYHERE_*` (LKR) and `CARD_GATEWAY_*` (USD)
 - **Messaging:** `WHATSAPP_*`, `SMTP_*`
 
-> Never commit `.env` or real credentials. Use sandbox or test accounts for every external service.
 
 ## Contributing
 
