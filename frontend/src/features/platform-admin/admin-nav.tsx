@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV, isAdminNavActive, type AdminNavItem } from "./nav";
 import { ICON_STROKE, SIDEBAR_ITEM_INSET, SIDEBAR_LABEL, SIDEBAR_RAIL_CENTER } from "./sidebar-modes";
@@ -29,7 +30,25 @@ function AdminNavLink({ item, active, onNavigate }: { item: AdminNavItem; active
       <span className={cn(SIDEBAR_LABEL, "min-w-0 flex-1")}>
         <span className="whitespace-nowrap">{item.label}</span>
       </span>
+      <PendingSpinner />
     </Link>
+  );
+}
+
+// Small spinner on the clicked item until its tab arrives. Fades in after
+// 150ms so instant navigations show nothing.
+function PendingSpinner() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <Loader2
+      aria-hidden="true"
+      strokeWidth={ICON_STROKE}
+      className={cn(
+        SIDEBAR_LABEL,
+        "size-4 shrink-0 animate-spin text-admin-icon transition-opacity delay-150 duration-150 starting:opacity-0 motion-reduce:animate-none motion-reduce:transition-none",
+      )}
+    />
   );
 }
 

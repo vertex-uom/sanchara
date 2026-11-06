@@ -3,6 +3,7 @@
 export { AdminShell } from "./admin-shell";
 export { AdminSignInPage } from "./auth/sign-in-page";
 export { adminPageMetadata } from "./admin-page";
+export { AdminPageSkeleton } from "./components/page-skeleton";
 export { PlatformOverview } from "./overview/overview";
 export { OnboardingPage } from "./onboarding/onboarding-page";
 export { NewCompanyPage } from "./onboarding/new-company-page";
