@@ -107,6 +107,7 @@ model Company {
   statusChanges CompanyStatusChange[]
   properties    Property[]
   subscriptions Subscription[]
+  seasons Season[]
 
   @@index([status])
   @@index([createdById])
@@ -408,7 +409,7 @@ model Property {
   company      Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
   propertyType PropertyType @relation(fields: [propertyTypeId], references: [id], onDelete: Restrict)
   district     District     @relation(fields: [districtId], references: [id], onDelete: Restrict)
-
+ seasons Season[]
   @@index([companyId])
   @@index([propertyTypeId])
   @@index([districtId])
@@ -478,4 +479,27 @@ model AuditEntry {
   @@index([entityType, entityId])
   @@index([actorType, actorId])
   @@map("audit_entries")
+}
+
+// --- Seasons (Rates & Seasons) ---
+// A named date range a property prices differently (e.g. Peak season).
+// Both dates are inclusive. A season may cross the year end (Dec – Feb).
+// Seasons of one property never overlap; the service checks this.
+model Season {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  name       String   @db.VarChar(60)
+  startsOn   DateTime @map("starts_on") @db.Date
+  endsOn     DateTime @map("ends_on") @db.Date
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+
+  @@unique([propertyId, name])
+  @@index([companyId])
+  @@index([propertyId, startsOn])
+  @@map("seasons")
 }
