@@ -39,6 +39,13 @@ export class PropertiesService {
   findDistrict(id: number) {
     return this.repository.findDistrict(id);
   }
+  // Throws 404 when the property doesn't exist or belongs to another company.
+// Never 403, so other companies' ids aren't revealed.
+async requireForCompany(propertyId: string, companyId: string, db?: Db) {
+  const property = await this.repository.findForCompany(propertyId, companyId, db);
+  if (!property) throw new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'That property no longer exists.');
+  return property;
+}
 
   // Pass `db` to create the property inside a caller's transaction. The slug
   // comes from the name; a parallel request taking the same slug is a 409.
