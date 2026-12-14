@@ -1,4 +1,7 @@
+import "server-only";
 import { apiError, type ApiError } from "@/lib/api-client/errors";
+import { ApiError as RequestError } from "@/lib/api-client/server";
+import { staffFetch } from "@/lib/auth/current-staff";
 import { loadDevStore, saveDevStore } from "@/lib/dev-store";
 import { RATE_LIMITS, RESIDENCY_META } from "../config";
 import type { RatePlan, RatesView, Residency, RoomTypeOption, Season, TaxLine } from "../types";
@@ -9,8 +12,8 @@ type Amounts = Record<string, Record<Residency, Record<string, Record<string, nu
 type PropertyRates = { plans: RatePlan[]; seasons: Season[]; amounts: Amounts; version: number };
 type Store = { byProperty: Record<string, PropertyRates>; nextId: number };
 
-// TEMPORARY dev store so rates can be edited before the rate-plans and
-// seasons APIs exist. Replace this file with API calls; the signatures stay.
+// Seasons come from the API (/v1/properties/{id}/seasons). TEMPORARY dev store
+// for rate plans and amounts until the rate-plans API exists; the signatures stay.
 // Kept on globalThis for hot reload and in .dev-data/rates.json for restarts.
 const holder = globalThis as typeof globalThis & { sancharaRatesStore?: Store };
 const STORE_NAME = "rates";
@@ -84,14 +87,31 @@ const persist = () => saveDevStore(STORE_NAME, store());
 const notFound = () => apiError(404, "NOT_FOUND", "That item no longer exists.");
 const newId = (prefix: string) => `${prefix}_${store().nextId++}`;
 
-const bySeasonStart = (a: Season, b: Season) => a.from.localeCompare(b.from);
+const seasonsPath = (propertyId: string) => `/v1/properties/${encodeURIComponent(propertyId)}/seasons`;
+
+// The API's refusal as an ApiError for the form (first message per field).
+function toFormError(error: unknown): ApiError {
+  if (!(error instanceof RequestError)) throw error;
+  const fieldErrors = Object.fromEntries(Object.entries(error.fieldErrors).map(([field, messages]) => [field, messages[0]]));
+  return apiError(error.status, error.code, error.message, fieldErrors);
+}
+
+async function change(path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<ApiError | null> {
+  try {
+    await staffFetch(path, { method, body });
+    return null;
+  } catch (error) {
+    return toFormError(error);
+  }
+}
 
 // The grid for one plan and residency. An unknown plan falls back to the first.
 export async function getRates(propertyId: string, planId: string | null, residency: Residency): Promise<RatesView & { planId: string }> {
   const data = ratesOf(propertyId);
   const plan = data.plans.find((item) => item.id === planId) ?? data.plans[0];
   const currency = RESIDENCY_META[residency].currency;
-  const seasons = data.seasons.toSorted(bySeasonStart);
+  // Season columns follow the API's seasons; a new season has no amounts yet.
+  const seasons = await getSeasons(propertyId);
   const amounts = data.amounts[plan.id]?.[residency] ?? {};
   const grid = Object.fromEntries(
     ROOM_TYPES.map((roomType) => [
@@ -107,8 +127,10 @@ export async function getRates(propertyId: string, planId: string | null, reside
   return { roomTypes: ROOM_TYPES, plans: data.plans, seasons, grid, currency, version: data.version, planId: plan.id };
 }
 
+// Earliest first (the API sorts them).
 export async function getSeasons(propertyId: string): Promise<Season[]> {
-  return ratesOf(propertyId).seasons.toSorted(bySeasonStart);
+  const { seasons } = await staffFetch<{ seasons: Season[] }>(seasonsPath(propertyId));
+  return seasons;
 }
 
 export async function getTaxLines(): Promise<TaxLine[]> {
@@ -155,34 +177,16 @@ export async function getPlanNames(propertyId: string) {
 }
 
 export async function getOtherSeasons(propertyId: string, exceptId: string | null) {
-  return ratesOf(propertyId).seasons.filter((season) => season.id !== exceptId);
+  return (await getSeasons(propertyId)).filter((season) => season.id !== exceptId);
 }
 
+// Adds when seasonId is null, otherwise edits. The API re-checks overlap and names.
 export async function saveSeason(propertyId: string, seasonId: string | null, input: Omit<Season, "id">): Promise<ApiError | null> {
-  const data = ratesOf(propertyId);
-  if (seasonId) {
-    const season = data.seasons.find((item) => item.id === seasonId);
-    if (!season) return notFound();
-    Object.assign(season, input);
-  } else {
-    data.seasons.push({ id: newId("season"), ...input });
-  }
-  data.version += 1;
-  persist();
-  return null;
+  const path = seasonId ? `${seasonsPath(propertyId)}/${encodeURIComponent(seasonId)}` : seasonsPath(propertyId);
+  return change(path, seasonId ? "PUT" : "POST", input);
 }
 
-// Its rates go too; those dates then use the base rate.
+// Those dates then use the base rate.
 export async function deleteSeason(propertyId: string, seasonId: string): Promise<ApiError | null> {
-  const data = ratesOf(propertyId);
-  if (!data.seasons.some((season) => season.id === seasonId)) return notFound();
-  data.seasons = data.seasons.filter((season) => season.id !== seasonId);
-  for (const residencies of Object.values(data.amounts)) {
-    for (const roomTypes of Object.values(residencies)) {
-      for (const columns of Object.values(roomTypes)) delete columns[seasonId];
-    }
-  }
-  data.version += 1;
-  persist();
-  return null;
+  return change(`${seasonsPath(propertyId)}/${encodeURIComponent(seasonId)}`, "DELETE");
 }

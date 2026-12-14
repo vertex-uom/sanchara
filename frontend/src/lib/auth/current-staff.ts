@@ -27,7 +27,7 @@ async function fetchStaff(): Promise<StaffMe | null> {
   }
 }
 
-type StaffFetchOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown };
+type StaffFetchOptions = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown };
 
 // apiFetch with the staff session. A missing or ended session sends the user
 // to sign-in (redirect works in Server Components and Server Actions).
