@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app-exception.js';
-import { isUniqueViolation } from '../../common/prisma/db.js';
+import { isUniqueViolation, type Db } from '../../common/prisma/db.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Season } from '../../generated/prisma/client.js';
 import { auditChanges, auditDate, auditDetails, auditText, type AuditField } from '../audit/audit-details.js';
@@ -57,6 +57,12 @@ export class SeasonsService {
     return (await this.repository.listForProperty(actor.company.id, propertyId)).map(toSeasonView);
   }
 
+  // For Rates: the property's seasons, earliest first. The caller has already
+  // checked the property belongs to the company.
+  seasonsOf(companyId: string, propertyId: string, db?: Db) {
+    return this.repository.listForProperty(companyId, propertyId, db);
+  }
+
   async create(actor: SignedInStaff, propertyId: string, input: SeasonDto): Promise<SeasonView> {
     await this.properties.requireForCompany(propertyId, actor.company.id);
     const data = this.toData(input);
@@ -93,8 +99,8 @@ export class SeasonsService {
     }
   }
 
-  // The dates fall back to the base rate. TODO(rate-cards): delete the season's
-  // rate cards in this same transaction once they exist.
+  // The dates fall back to the base rate. The season's prices (rate_cards) go
+  // with it: the database cascades the delete in this same transaction.
   async delete(actor: SignedInStaff, propertyId: string, seasonId: string): Promise<void> {
     await this.properties.requireForCompany(propertyId, actor.company.id);
     await this.prisma.$transaction(async (tx) => {
