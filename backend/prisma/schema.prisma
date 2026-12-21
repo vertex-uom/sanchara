@@ -426,7 +426,8 @@ model Property {
   district                  District                   @relation(fields: [districtId], references: [id], onDelete: Restrict)
   websiteAssistanceRequests WebsiteAssistanceRequest[]
   seasons                   Season[]
-
+  ratePlans                 RatePlan[]
+  rateBook                  RateBook?
 
   @@index([companyId])
   @@index([propertyTypeId])
@@ -514,8 +515,9 @@ model Season {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  property  Property   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  rateCards RateCard[]
 
   @@unique([propertyId, name])
   @@index([companyId])
@@ -776,3 +778,75 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
+
+// --- Rates (Rates & Seasons) -------------------------------------------------
+// Residents pay in LKR, non-residents in USD (docs/backend-architecture.md).
+
+enum Residency {
+  RESIDENT
+  NON_RESIDENT
+
+  @@map("residency")
+}
+
+// A way a property sells its rooms (Standard rate, Bed & Breakfast...). Every
+// property has at least one; the first is made when the Rates page first loads.
+model RatePlan {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  propertyId  String   @map("property_id") @db.Uuid
+  name        String   @db.VarChar(60)
+  description String   @default("") @db.VarChar(160)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property  Property   @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  rateCards RateCard[]
+
+  @@unique([propertyId, name])
+  @@index([companyId])
+  @@map("rate_plans")
+}
+
+// One price per night: plan x residency x room type x column. The column is
+// "base" (all year) or a season; a season without its own price uses the base.
+// No row means no price. Deleting a season deletes its prices (cascade).
+model RateCard {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  propertyId  String    @map("property_id") @db.Uuid
+  ratePlanId  String    @map("rate_plan_id") @db.Uuid
+  residency   Residency
+  // TEMPORARY: a room type key ("deluxe") until the room types table exists;
+  // then this becomes a room_type_id foreign key.
+  roomTypeKey String    @map("room_type_key") @db.VarChar(64)
+  // Null for the base column.
+  seasonId    String?   @map("season_id") @db.Uuid
+  // "base" or the season id, so the unique key below needs no nullable column.
+  columnKey   String    @map("column_key") @db.VarChar(64)
+  // Minor units of the residency's currency (cents, or 100 x whole rupees).
+  amountMinor Int       @map("amount_minor")
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ratePlan RatePlan @relation(fields: [ratePlanId], references: [id], onDelete: Cascade)
+  season   Season?  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@unique([ratePlanId, residency, roomTypeKey, columnKey])
+  @@index([propertyId])
+  @@index([seasonId])
+  @@map("rate_cards")
+}
+
+// The property's rates version: bumped on every rates or plan change, so a
+// save made from an out-of-date page is refused (409 STALE).
+model RateBook {
+  propertyId String   @id @map("property_id") @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@map("rate_books")
+}
