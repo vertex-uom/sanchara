@@ -3,6 +3,7 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { fromApiName, toApiName } from '../../common/validation/api-names.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Property } from '../../generated/prisma/client.js';
+import { auditDetails, auditText, type AuditChange } from '../audit/audit-details.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { SignedInStaff } from '../staff/staff.service.js';
 import type {
@@ -163,6 +164,34 @@ function changedFields(section: SettingsSection, before: object, after: object):
     .map(([key]) => key);
 }
 
+const SECTION_LABELS: Record<SettingsSection, string> = {
+  basic: 'Basic information',
+  contact: 'Contact',
+  policies: 'Policies',
+  amenities: 'Amenities',
+  integrations: 'Integrations',
+  advanced: 'Advanced',
+};
+
+const capitalise = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+// "starRating" -> "Star rating".
+const fieldLabel = (key: string) => capitalise(key.replace(/([A-Z])/g, ' $1').toLowerCase());
+
+// A settings value as audit text: lists joined, objects as short JSON, blanks as null.
+function settingsValue(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (Array.isArray(value)) return value.length ? value.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(', ') : null;
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value as string | number | boolean);
+  return text.length > 120 ? `${text.slice(0, 119)}…` : text;
+}
+
+// One changed field; a list section (amenities) changes as a whole.
+function settingsChange(section: SettingsSection, field: string, before: object, after: object): AuditChange {
+  const read = (view: object) => (Array.isArray(view) || field === section ? view : (view as Record<string, unknown>)[field]);
+  return { field: field === section ? SECTION_LABELS[section] : fieldLabel(field), before: auditText(settingsValue(read(before))), after: auditText(settingsValue(read(after))) };
+}
+
 // Property Settings for the signed-in user's company. Callers make sure only
 // the Owner reads or changes settings (OwnerOnly); every query is scoped to
 // the actor's company, so another company's property reads as not found.
@@ -194,14 +223,16 @@ export class PropertySettingsService {
     const updated = await this.prisma.$transaction(async (tx) => {
       if (!(await this.repository.updateSettings(propertyId, actor.company.id, input.version, changes, tx))) throw stale();
       const property = (await this.repository.findForCompany(propertyId, actor.company.id, tx))!;
-      const fields = changedFields(section, toSettingsView(current)[section], toSettingsView(property)[section]);
+      const before = toSettingsView(current)[section];
+      const after = toSettingsView(property)[section];
+      const fieldChanges = changedFields(section, before, after).map((field) => settingsChange(section, field, before, after));
       await this.audit.record(
         {
           actor: { type: 'STAFF', id: actor.id },
           action: 'property.settings_updated',
           entity: { type: 'property', id: propertyId },
           companyId: actor.company.id,
-          details: { section, fields },
+          details: auditDetails({ actorRole: actor.role, propertyId, record: `Property settings: ${SECTION_LABELS[section]}`, changes: fieldChanges }),
         },
         tx,
       );
@@ -224,7 +255,12 @@ export class PropertySettingsService {
           action: 'property.status_changed',
           entity: { type: 'property', id: propertyId },
           companyId: actor.company.id,
-          details: { from: toApiName(current.status), to: status },
+          details: auditDetails({
+            actorRole: actor.role,
+            propertyId,
+            record: 'Property status',
+            changes: [{ field: 'Status', before: auditText(capitalise(toApiName(current.status))), after: auditText(capitalise(status)) }],
+          }),
         },
         tx,
       );

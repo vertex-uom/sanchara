@@ -128,7 +128,14 @@ describe('Staff management (e2e)', () => {
     await put(`/staff/${manager.id}/role`, { role: 'front-desk' }, manager.token).expect(403);
 
     const audit = await prisma.auditEntry.findMany({ where: { entityId: desk.id, action: 'staff.role_changed' } });
-    expect(audit.map((entry) => entry.details)).toEqual([{ name: 'Kasun Silva', from: 'front-desk', to: 'manager' }]);
+    expect(audit.map((entry) => entry.details)).toEqual([
+      {
+        actorRole: 'owner',
+        propertyId: null,
+        record: 'Staff account "Kasun Silva"',
+        changes: [{ field: 'Role', before: { kind: 'text', text: 'Front Desk' }, after: { kind: 'text', text: 'Manager' } }],
+      },
+    ]);
   });
 
   it('deactivating signs the account out and stops its invite; reactivating restores it', async () => {

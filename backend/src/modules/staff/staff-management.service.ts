@@ -2,10 +2,13 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app-exception.js';
 import { SessionService } from '../../common/security/session.service.js';
 import type { Staff, StaffRole } from '../../generated/prisma/client.js';
+import { auditDetails, auditText, type AuditChange } from '../audit/audit-details.js';
 import { AuditService } from '../audit/audit.service.js';
 import { StaffInvitesService, type InviteSent } from './staff-invites.service.js';
 import { INVITABLE_ROLES } from './staff.policy.js';
-import { ROLE_NAMES, ROLES_BY_NAME, StaffService, toStaffProfile, type SignedInStaff, type StaffProfile, type StaffRoleName, type StaffStatusName } from './staff.service.js';
+import { ROLE_LABELS, ROLES_BY_NAME, StaffService, toStaffProfile, type SignedInStaff, type StaffProfile, type StaffRoleName, type StaffStatusName } from './staff.service.js';
+
+const STATUS_LABEL: Record<Staff['status'], string> = { INVITED: 'Invited', ACTIVE: 'Active', INACTIVE: 'Deactivated' };
 
 // A row of the Staff Management page.
 export type StaffMemberView = StaffProfile & {
@@ -74,7 +77,10 @@ export class StaffManagementService {
   async invite(actor: SignedInStaff, input: { fullName: string; email: string; role: StaffRole }) {
     await this.assertSeatFree(actor.company.id);
     const result = await this.invites.invite(actor, input);
-    await this.record(actor, 'staff.invited', result.staff, { role: ROLE_NAMES[input.role] });
+    await this.record(actor, 'staff.invited', result.staff, [
+      { field: 'Role', before: null, after: auditText(ROLE_LABELS[input.role]) },
+      { field: 'Status', before: null, after: auditText('Invited') },
+    ]);
     return result;
   }
 
@@ -82,7 +88,7 @@ export class StaffManagementService {
     const target = await this.member(actor, staffId);
     this.assertMayManage(actor, target);
     const invite = await this.invites.resend(actor, staffId);
-    await this.record(actor, 'staff.invite_resent', target, {});
+    await this.record(actor, 'staff.invite_resent', target, [{ field: 'Invite', before: null, after: auditText('Sent again') }]);
     return invite;
   }
 
@@ -96,7 +102,7 @@ export class StaffManagementService {
     const updated = await this.staff.update(target.id, { role: target.role }, { role });
     if (!updated) throw changed();
     // Signed-in sessions pick up the new role on their next request.
-    await this.record(actor, 'staff.role_changed', updated, { from: ROLE_NAMES[target.role], to: roleName });
+    await this.record(actor, 'staff.role_changed', updated, [{ field: 'Role', before: auditText(ROLE_LABELS[target.role]), after: auditText(ROLE_LABELS[updated.role]) }]);
     return toStaffProfile(updated);
   }
 
@@ -109,7 +115,7 @@ export class StaffManagementService {
     const updated = await this.staff.update(target.id, { status: target.status }, { status: 'INACTIVE' });
     if (!updated) throw changed();
     await this.sessions.destroyAll('staff', target.id);
-    await this.record(actor, 'staff.deactivated', updated, { from: toStaffProfile(target).status });
+    await this.record(actor, 'staff.deactivated', updated, [{ field: 'Status', before: auditText(STATUS_LABEL[target.status]), after: auditText(STATUS_LABEL[updated.status]) }]);
     return toStaffProfile(updated);
   }
 
@@ -124,7 +130,7 @@ export class StaffManagementService {
     const updated = await this.staff.update(target.id, { status: 'INACTIVE' }, { status });
     if (!updated) throw changed();
     if (status === 'INVITED') await this.invites.send(updated);
-    await this.record(actor, 'staff.reactivated', updated, { to: toStaffProfile(updated).status });
+    await this.record(actor, 'staff.reactivated', updated, [{ field: 'Status', before: auditText(STATUS_LABEL[target.status]), after: auditText(STATUS_LABEL[updated.status]) }]);
     return toStaffProfile(updated);
   }
 
@@ -148,13 +154,14 @@ export class StaffManagementService {
     if (limit !== null && used >= limit) throw limitReached();
   }
 
-  private record(actor: SignedInStaff, action: string, target: Staff, details: Record<string, string>) {
+  // Staff accounts are company-wide, so the entry has no property.
+  private record(actor: SignedInStaff, action: string, target: Staff, changes: AuditChange[]) {
     return this.audit.record({
       actor: { type: 'STAFF', id: actor.id },
       action,
       entity: { type: 'staff', id: target.id },
       companyId: actor.company.id,
-      details: { name: target.fullName, ...details },
+      details: auditDetails({ actorRole: actor.role, propertyId: null, record: `Staff account "${target.fullName}"`, changes }),
     });
   }
 }

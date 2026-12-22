@@ -160,11 +160,13 @@ describe('Property settings (e2e)', () => {
 
     const audit = await app.get(PrismaService).auditEntry.findMany({ where: { entityId: propertyId }, orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] });
     expect(audit.map((entry) => entry.action)).toEqual(Array(6).fill('property.settings_updated'));
-    expect(audit[0].details).toEqual({
-      section: 'basic',
-      fields: ['name', 'type', 'description', 'starRating', 'establishedYear', 'category'],
+    const changedFields = (index: number) => (audit[index].details as { changes: { field: string }[] }).changes.map((change) => change.field);
+    expect(audit[0].details).toMatchObject({ actorRole: 'owner', propertyId, record: 'Property settings: Basic information' });
+    expect(changedFields(0)).toEqual(['Name', 'Type', 'Description', 'Star rating', 'Established year', 'Category']);
+    expect(audit[3].details).toMatchObject({
+      record: 'Property settings: Amenities',
+      changes: [{ field: 'Amenities', after: { kind: 'text', text: 'pool, wifi' } }],
     });
-    expect(audit[3].details).toEqual({ section: 'amenities', fields: ['amenities'] });
   });
 
   it('a save from an older version is refused, and nothing changes', async () => {
@@ -245,9 +247,12 @@ describe('Property settings (e2e)', () => {
     await put(`/properties/${propertyId}/status`, { status: 'closed' }, owner).expect(400);
 
     const audit = await app.get(PrismaService).auditEntry.findMany({ where: { entityId: propertyId }, orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] });
-    expect(audit.map((entry) => entry.details)).toEqual([
-      { from: 'active', to: 'inactive' },
-      { from: 'inactive', to: 'active' },
-    ]);
+    const status = (from: string, to: string) => ({
+      actorRole: 'owner',
+      propertyId,
+      record: 'Property status',
+      changes: [{ field: 'Status', before: { kind: 'text', text: from }, after: { kind: 'text', text: to } }],
+    });
+    expect(audit.map((entry) => entry.details)).toEqual([status('Active', 'Inactive'), status('Inactive', 'Active')]);
   });
 });
