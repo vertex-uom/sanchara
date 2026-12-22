@@ -428,6 +428,7 @@ model Property {
   seasons                   Season[]
   ratePlans                 RatePlan[]
   rateBook                  RateBook?
+  packages                  Package[]
 
   @@index([companyId])
   @@index([propertyTypeId])
@@ -849,4 +850,96 @@ model RateBook {
 
   @@index([companyId])
   @@map("rate_books")
+}
+
+// --- Packages ----------------------------------------------------------------
+// Ready-made stays a property sells (e.g. 3-Night Surf Camp): a day-by-day
+// itinerary of rooms, meals, transfers and activities. Guests pay the online
+// items to book; "pay at property" items are listed without a price.
+
+enum PackageStatus {
+  ACTIVE
+  DRAFT
+
+  @@map("package_status")
+}
+
+enum PackageTheme {
+  SURF
+  WELLNESS
+  HILL_COUNTRY
+  GENERAL
+
+  @@map("package_theme")
+}
+
+enum PackageItemKind {
+  ROOM
+  MEAL
+  TRANSFER
+  ACTIVITY
+
+  @@map("package_item_kind")
+}
+
+enum PackagePayment {
+  ONLINE
+  PROPERTY
+
+  @@map("package_payment")
+}
+
+model Package {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  companyId  String        @map("company_id") @db.Uuid
+  propertyId String        @map("property_id") @db.Uuid
+  name       String        @db.VarChar(80)
+  tagline    String        @default("") @db.VarChar(140)
+  theme      PackageTheme
+  status     PackageStatus @default(DRAFT)
+  nights     Int           @db.SmallInt
+  // Bumped on every save; a save from an out-of-date editor is refused (409 STALE).
+  version    Int           @default(1)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  days     PackageDay[]
+
+  @@index([companyId])
+  @@index([propertyId, status])
+  @@map("packages")
+}
+
+model PackageDay {
+  id        String @id @default(uuid(7)) @db.Uuid
+  packageId String @map("package_id") @db.Uuid
+  // 0-based order in the itinerary.
+  position  Int    @db.SmallInt
+  title     String @db.VarChar(40)
+  note      String @default("") @db.VarChar(60)
+
+  package Package       @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  items   PackageItem[]
+
+  @@unique([packageId, position])
+  @@map("package_days")
+}
+
+model PackageItem {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  dayId       String          @map("day_id") @db.Uuid
+  // 0-based order within the day.
+  position    Int             @db.SmallInt
+  kind        PackageItemKind
+  name        String          @db.VarChar(60)
+  description String          @default("") @db.VarChar(100)
+  payment     PackagePayment
+  // LKR minor units; set exactly when paid online (checked in the migration).
+  priceMinor  Int?            @map("price_minor")
+
+  day PackageDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@unique([dayId, position])
+  @@map("package_items")
 }
