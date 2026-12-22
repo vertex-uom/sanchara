@@ -43,6 +43,31 @@ export class AuditService {
     });
   }
 
+  // A company's entries made by staff in [since, until), newest first. Read by
+  // the Audit Trail. Entries are kept for a year, so the window is at most that;
+  // the cap keeps one request bounded.
+  listStaffEntriesForCompany(companyId: string, since: Date, until: Date, take = 5000) {
+    return this.prisma.auditEntry.findMany({
+      where: { companyId, actorType: 'STAFF', occurredAt: { gte: since, lt: until } },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
+  }
+
+  // A company's latest entries made by staff, newest first (Overview's recent activity).
+  listRecentStaffEntriesForCompany(companyId: string, take: number) {
+    return this.prisma.auditEntry.findMany({
+      where: { companyId, actorType: 'STAFF' },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
+  }
+
+  // Null when it doesn't exist or belongs to another company.
+  findForCompany(companyId: string, id: string) {
+    return this.prisma.auditEntry.findFirst({ where: { id, companyId } });
+  }
+
   // Newest first, only the given actions.
   listByActions(actions: string[], take: number) {
     return this.prisma.auditEntry.findMany({
