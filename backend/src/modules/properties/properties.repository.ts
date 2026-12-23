@@ -53,6 +53,10 @@ export class PropertiesRepository {
     return this.prisma.district.findUnique({ where: { name } });
   }
 
+  countForCompany(companyId: string) {
+    return this.prisma.property.count({ where: { companyId } });
+  }
+
   // Oldest first, so the first property stays first in the switcher.
   listForCompany(companyId: string) {
     return this.prisma.property.findMany({ where: { companyId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
