@@ -111,7 +111,7 @@ model Company {
   websiteAssistanceRequests WebsiteAssistanceRequest[]
   notifications             Notification[]
   seasons                   Season[]
-
+  invoices                  Invoice[]
 
   @@index([status])
   @@index([createdById])
@@ -264,7 +264,19 @@ model Plan {
   // Staff accounts a company on this plan may have (active and invited);
   // null = no limit. PLACEHOLDER values until plan limits are decided.
   staffLimit        Int?           @map("staff_limit") @db.SmallInt
+  // More limits and what the plan includes. null limit = no limit.
+  // PLACEHOLDER values until plan limits and features are decided.
+  propertyLimit     Int?           @map("property_limit") @db.SmallInt
+  unitLimit         Int?           @map("unit_limit") @db.SmallInt
+  // WhatsApp messages a month; null = the plan has no WhatsApp.
+  whatsappLimit     Int?           @map("whatsapp_limit")
+  hasWebsite        Boolean        @default(true) @map("has_website")
+  hasReports        Boolean        @default(true) @map("has_reports")
+  hasWhatsapp       Boolean        @default(true) @map("has_whatsapp")
+  hasMultiProperty  Boolean        @default(true) @map("has_multi_property")
+  hasAuditTrail     Boolean        @default(true) @map("has_audit_trail")
   subscriptions     Subscription[]
+  scheduledFor      Subscription[] @relation("ScheduledPlan")
 
   @@map("plans")
 }
@@ -456,11 +468,19 @@ model Subscription {
   startedAt DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
   // Set when the subscription is replaced or cancelled; null = current.
   endedAt   DateTime?          @map("ended_at") @db.Timestamptz(3)
+  // A plan change the Owner chose, applied at the next renewal.
+  // TODO(billing): the renewal job applies it.
+  scheduledPlanId Int?         @map("scheduled_plan_id") @db.SmallInt
+  // The Owner cancelled: the plan stays usable until the renewal date, then ends.
+  cancelledAt DateTime?        @map("cancelled_at") @db.Timestamptz(3)
+  // TODO(confirm): trial length is open in v8; set when trials are decided.
+  trialEndsOn DateTime?        @map("trial_ends_on") @db.Date
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  company       Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan          Plan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  scheduledPlan Plan?   @relation("ScheduledPlan", fields: [scheduledPlanId], references: [id], onDelete: Restrict)
 
   // Plus a partial unique index in the migration: one current subscription per company.
   @@index([companyId])
@@ -942,4 +962,37 @@ model PackageItem {
 
   @@unique([dayId, position])
   @@map("package_items")
+}
+
+// --- Invoices ----------------------------------------------------------------
+// What a company is billed for its subscription (LKR). Written by billing when
+// it exists (TODO(billing)); the Back Office lists and shows them.
+
+enum InvoiceStatus {
+  PAID
+  DUE
+  FAILED
+
+  @@map("invoice_status")
+}
+
+model Invoice {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  companyId   String        @map("company_id") @db.Uuid
+  // "INV-2026-0010".
+  number      String        @unique @db.VarChar(20)
+  issuedOn    DateTime      @map("issued_on") @db.Date
+  description String        @db.VarChar(120)
+  // Minor units of `currency`. Tax is null until tax rules are decided.
+  amountMinor Int           @map("amount_minor")
+  taxMinor    Int?          @map("tax_minor")
+  totalMinor  Int           @map("total_minor")
+  currency    String        @default("LKR") @db.Char(3)
+  status      InvoiceStatus @default(DUE)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, issuedOn])
+  @@map("invoices")
 }
