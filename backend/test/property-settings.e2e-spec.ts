@@ -136,7 +136,7 @@ describe('Property settings (e2e)', () => {
     });
 
     const list = await get('/properties', manager).expect(200);
-    expect(list.body.properties).toEqual([{ id: propertyId, name: 'palm House', town: 'Galle', country: 'Sri Lanka', status: 'active' }]);
+    expect(list.body.properties).toEqual([{ id: propertyId, name: 'palm House', town: 'Galle', country: 'Sri Lanka', status: 'active', imageUrl: null }]);
   });
 
   it('the Owner saves every tab; each save bumps the version and is audited', async () => {
