@@ -5,6 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Property } from '../../generated/prisma/client.js';
 import { auditDetails, auditText, type AuditChange } from '../audit/audit-details.js';
 import { AuditService } from '../audit/audit.service.js';
+import { PropertyMediaService } from './media/property-media.service.js';
 import type { SignedInStaff } from '../staff/staff.service.js';
 import type {
   AdvancedSettingsDto,
@@ -201,10 +202,13 @@ export class PropertySettingsService {
     private readonly prisma: PrismaService,
     private readonly repository: PropertiesRepository,
     private readonly audit: AuditService,
+    private readonly media: PropertyMediaService,
   ) {}
 
-  async list(actor: SignedInStaff): Promise<PropertySummaryView[]> {
-    return (await this.repository.listForCompany(actor.company.id)).map(toSummaryView);
+  // With each property's thumbnail (cover photo, else logo) for the switcher.
+  async list(actor: SignedInStaff): Promise<(PropertySummaryView & { imageUrl: string | null })[]> {
+    const [properties, thumbnails] = await Promise.all([this.repository.listForCompany(actor.company.id), this.media.thumbnails(actor.company.id)]);
+    return properties.map((property) => ({ ...toSummaryView(property), imageUrl: thumbnails.get(property.id) ?? null }));
   }
 
   async get(actor: SignedInStaff, propertyId: string): Promise<PropertySettingsView> {
