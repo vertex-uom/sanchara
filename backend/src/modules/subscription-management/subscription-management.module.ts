@@ -12,5 +12,7 @@ import { SubscriptionManagementService } from './subscription-management.service
   imports: [SubscriptionsModule, StaffModule, PropertiesModule, AuditModule],
   controllers: [SubscriptionManagementController],
   providers: [SubscriptionManagementService],
+  // The Overview's "Needs attention" reads the renewal and WhatsApp use.
+  exports: [SubscriptionManagementService],
 })
 export class SubscriptionManagementModule {}

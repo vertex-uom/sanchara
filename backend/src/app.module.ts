@@ -25,6 +25,7 @@ import { RatePlansModule } from './modules/rate-plans/rate-plans.module.js';
 import { SeasonsModule } from './modules/seasons/seasons.module.js';
 import { AuditTrailModule } from './modules/audit-trail/audit-trail.module.js';
 import { SubscriptionManagementModule } from './modules/subscription-management/subscription-management.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { RestrictionsModule } from './modules/restrictions/restrictions.module.js';
 import { BlocksModule } from './modules/blocks/blocks.module.js';
 import { PackagesModule } from './modules/packages/packages.module.js';
@@ -68,6 +69,7 @@ import { PlatformAdminModule } from './modules/platform-admin/platform-admin.mod
     SeasonsModule,
     AuditTrailModule,
     SubscriptionManagementModule,
+    DashboardModule,
     RestrictionsModule,
     BlocksModule,
     PackagesModule,
