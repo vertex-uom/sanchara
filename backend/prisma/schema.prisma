@@ -441,6 +441,7 @@ model Property {
   ratePlans                 RatePlan[]
   rateBook                  RateBook?
   packages                  Package[]
+  media                     PropertyMedia[]
 
   @@index([companyId])
   @@index([propertyTypeId])
@@ -995,4 +996,39 @@ model Invoice {
 
   @@index([companyId, issuedOn])
   @@map("invoices")
+}
+
+// --- Property media ----------------------------------------------------------
+// The logo and photo gallery (Property Settings). Files are kept in the row for
+// now. TODO(storage): move the bytes to object storage once the team picks one;
+// only PropertyMediaService reads or writes them.
+
+enum MediaKind {
+  LOGO
+  IMAGE
+
+  @@map("media_kind")
+}
+
+model PropertyMedia {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  propertyId  String    @map("property_id") @db.Uuid
+  kind        MediaKind
+  // image/png, image/jpeg or image/webp, checked against the file's first bytes.
+  contentType String    @map("content_type") @db.VarChar(20)
+  sizeBytes   Int       @map("size_bytes")
+  data        Bytes
+  // Photos only.
+  caption     String    @default("") @db.VarChar(120)
+  position    Int       @default(0) @db.SmallInt
+  isCover     Boolean   @default(false) @map("is_cover")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+
+  // Plus partial unique indexes in the migration: one logo and one cover per property.
+  @@index([propertyId, kind, position])
+  @@index([companyId])
+  @@map("property_media")
 }
