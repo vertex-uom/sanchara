@@ -16,7 +16,11 @@ export class ReportsController {
   // The Reports page: Owner only. ?from&to (Sri Lanka days) &roomType
   @Get('reports')
   @OwnerOnly()
-  page(@CurrentStaff() actor: SignedInStaff, @PropertyId() propertyId: string, @Query() query: ReportsQueryDto) {
+  page(
+    @CurrentStaff() actor: SignedInStaff,
+    @PropertyId() propertyId: string,
+    @Query() query: ReportsQueryDto,
+  ) {
     return this.reports.reports(actor, propertyId, query);
   }
 
@@ -29,6 +33,11 @@ export class ReportsController {
     @Param('key', new ParseEnumPipe(KPI_KEYS)) key: KpiKey,
     @Query() query: KpiQueryDto,
   ) {
-    return this.reports.kpi(actor, propertyId, key, query.period ?? 'this-month');
+    return this.reports.kpi(
+      actor,
+      propertyId,
+      key,
+      query.period ?? 'this-month',
+    );
   }
 }

@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { CurrentStaff } from '../../common/decorators/current-staff.decorator.js';
 import { OwnerOnly } from '../staff/guards/staff-roles.guard.js';
 import { OwnerWhenSuspended, StaffOnly } from '../staff/guards/staff.guard.js';
@@ -31,7 +40,10 @@ export class SubscriptionManagementController {
   @Get('invoices/:invoiceId')
   @StaffOnly()
   @OwnerWhenSuspended()
-  async invoice(@CurrentStaff() actor: SignedInStaff, @Param('invoiceId', ParseUUIDPipe) invoiceId: string) {
+  async invoice(
+    @CurrentStaff() actor: SignedInStaff,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+  ) {
     return { invoice: await this.subscription.invoice(actor, invoiceId) };
   }
 
@@ -39,8 +51,13 @@ export class SubscriptionManagementController {
   @HttpCode(HttpStatus.OK)
   @OwnerOnly()
   @OwnerWhenSuspended()
-  async changePlan(@CurrentStaff() actor: SignedInStaff, @Body() body: ChangePlanDto) {
-    return { subscription: await this.subscription.changePlan(actor, body.planId) };
+  async changePlan(
+    @CurrentStaff() actor: SignedInStaff,
+    @Body() body: ChangePlanDto,
+  ) {
+    return {
+      subscription: await this.subscription.changePlan(actor, body.planId),
+    };
   }
 
   @Post('cancel')

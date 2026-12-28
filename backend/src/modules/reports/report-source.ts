@@ -8,7 +8,11 @@ export type ReportRoomType = { id: string; name: string };
 export abstract class ReportSource {
   abstract roomTypes(propertyId: string): Promise<ReportRoomType[]>;
   // Facts for every room type with units, for each day from `from` to `to` inclusive.
-  abstract facts(propertyId: string, from: string, to: string): Promise<DayFacts[]>;
+  abstract facts(
+    propertyId: string,
+    from: string,
+    to: string,
+  ): Promise<DayFacts[]>;
 }
 
 // TODO(reservations, rooms): replace with a source that reads units (rooms

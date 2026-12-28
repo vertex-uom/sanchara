@@ -1,6 +1,10 @@
 import type { AuditEntry } from '../../generated/prisma/client.js';
 import type { AuditChange, AuditValue } from '../audit/audit-details.js';
-import type { AuditAction, AuditCategory, AuditRoleName } from './dto/audit-query.dto.js';
+import type {
+  AuditAction,
+  AuditCategory,
+  AuditRoleName,
+} from './dto/audit-query.dto.js';
 
 // Turns stored audit entries into what the Back Office shows. New entries carry
 // the shared details format (audit-details.ts); older ones are read as best we can.
@@ -20,7 +24,14 @@ export type AuditRecordView = {
 };
 
 export type ActivityKind = AuditCategory | 'settings' | 'other';
-export type ActivityView = { id: string; kind: ActivityKind; title: string; detail: string; occurredAt: string; actor: { name: string; roleLabel: string } };
+export type ActivityView = {
+  id: string;
+  kind: ActivityKind;
+  title: string;
+  detail: string;
+  occurredAt: string;
+  actor: { name: string; roleLabel: string };
+};
 
 export type Person = { name: string; role: AuditRoleName };
 
@@ -52,12 +63,29 @@ const VERBS: Record<string, { words: string; action: AuditAction }> = {
   deleted: { words: 'deleted', action: 'deleted' },
 };
 
-const ROLE_LABELS: Record<AuditRoleName, string> = { owner: 'Owner', manager: 'Manager', 'front-desk': 'Front Desk' };
+const ROLE_LABELS: Record<AuditRoleName, string> = {
+  owner: 'Owner',
+  manager: 'Manager',
+  'front-desk': 'Front Desk',
+};
 const ROLES: readonly string[] = ['owner', 'manager', 'front-desk'];
 
-type Details = { actorRole?: unknown; propertyId?: unknown; record?: unknown; changes?: unknown; name?: unknown; from?: unknown; to?: unknown; section?: unknown; fields?: unknown };
+type Details = {
+  actorRole?: unknown;
+  propertyId?: unknown;
+  record?: unknown;
+  changes?: unknown;
+  name?: unknown;
+  from?: unknown;
+  to?: unknown;
+  section?: unknown;
+  fields?: unknown;
+};
 
-const asDetails = (value: unknown): Details => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Details) : {});
+const asDetails = (value: unknown): Details =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Details)
+    : {};
 const str = (value: unknown) => (typeof value === 'string' ? value : null);
 
 const split = (action: string) => {
@@ -77,7 +105,8 @@ function recordOf(entry: AuditEntry, details: Details) {
   const record = str(details.record);
   if (record) return record;
   // Older entries.
-  if (entry.action.startsWith('staff.') && str(details.name)) return `Staff account "${str(details.name)}"`;
+  if (entry.action.startsWith('staff.') && str(details.name))
+    return `Staff account "${str(details.name)}"`;
   if (entry.action === 'property.settings_updated') return 'Property settings';
   if (entry.action === 'property.status_changed') return 'Property status';
   return entry.entityType.replace(/_/g, ' ');
@@ -88,8 +117,18 @@ function changesOf(details: Details): AuditChange[] {
   // Older entries kept only "from"/"to" (role or status) or the changed field names.
   const from = str(details.from);
   const to = str(details.to);
-  if (from || to) return [{ field: 'Change', before: from ? { kind: 'text', text: from } : null, after: to ? { kind: 'text', text: to } : null }];
-  if (Array.isArray(details.fields)) return (details.fields as unknown[]).filter((field) => typeof field === 'string').map((field) => ({ field: field as string, before: null, after: null }));
+  if (from || to)
+    return [
+      {
+        field: 'Change',
+        before: from ? { kind: 'text', text: from } : null,
+        after: to ? { kind: 'text', text: to } : null,
+      },
+    ];
+  if (Array.isArray(details.fields))
+    return (details.fields as unknown[])
+      .filter((field) => typeof field === 'string')
+      .map((field) => ({ field: field as string, before: null, after: null }));
   return [];
 }
 
@@ -104,7 +143,10 @@ export function formatValue(value: AuditValue): string {
   if (value.kind === 'text') return value.text;
   if (value.kind === 'date') {
     const [year, month, day] = value.date.split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
+      'en-GB',
+      { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' },
+    );
   }
   const { amountMinor, currency } = value.money;
   const whole = amountMinor % 100 === 0;
@@ -116,7 +158,8 @@ export function summarise(changes: AuditChange[]): string {
   return changes
     .slice(0, 3)
     .map(({ field, before, after }) => {
-      if (before && after) return `${field} ${formatValue(before)} → ${formatValue(after)}`;
+      if (before && after)
+        return `${field} ${formatValue(before)} → ${formatValue(after)}`;
       const value = after ?? before;
       return value ? `${field} ${formatValue(value)}` : field;
     })
@@ -124,7 +167,10 @@ export function summarise(changes: AuditChange[]): string {
 }
 
 // Null for entries outside the Audit Trail's categories (e.g. property settings).
-export function toRecordView(entry: AuditEntry, people: Map<string, Person>): AuditRecordView | null {
+export function toRecordView(
+  entry: AuditEntry,
+  people: Map<string, Person>,
+): AuditRecordView | null {
   const { prefix, verb } = split(entry.action);
   const category = CATEGORY_BY_PREFIX[prefix];
   if (!category || !entry.actorId) return null;
@@ -132,13 +178,20 @@ export function toRecordView(entry: AuditEntry, people: Map<string, Person>): Au
   const person = people.get(entry.actorId);
   const record = recordOf(entry, details);
   const changes = changesOf(details);
-  const meaning = VERBS[verb] ?? { words: verb.replace(/_/g, ' '), action: 'updated' as const };
+  const meaning = VERBS[verb] ?? {
+    words: verb.replace(/_/g, ' '),
+    action: 'updated' as const,
+  };
   return {
     id: entry.id,
     category,
     action: meaning.action,
     occurredAt: entry.occurredAt.toISOString(),
-    actor: { id: entry.actorId, name: person?.name ?? 'Former staff member', role: roleOf(details, person) },
+    actor: {
+      id: entry.actorId,
+      name: person?.name ?? 'Former staff member',
+      role: roleOf(details, person),
+    },
     title: `${record} ${meaning.words}`,
     record,
     summary: summarise(changes),
@@ -150,20 +203,31 @@ export function toRecordView(entry: AuditEntry, people: Map<string, Person>): Au
 }
 
 // Overview's recent activity: the trail's categories plus property settings.
-export function toActivityView(entry: AuditEntry, people: Map<string, Person>): ActivityView | null {
+export function toActivityView(
+  entry: AuditEntry,
+  people: Map<string, Person>,
+): ActivityView | null {
   const { prefix, verb } = split(entry.action);
-  const kind: ActivityKind | undefined = CATEGORY_BY_PREFIX[prefix] ?? (prefix === 'property' ? 'settings' : undefined);
+  const kind: ActivityKind | undefined =
+    CATEGORY_BY_PREFIX[prefix] ??
+    (prefix === 'property' ? 'settings' : undefined);
   if (!kind || !entry.actorId) return null;
   const details = asDetails(entry.details);
   const person = people.get(entry.actorId);
   const record = recordOf(entry, details);
-  const meaning = VERBS[verb] ?? { words: verb.replace(/_/g, ' '), action: 'updated' as const };
+  const meaning = VERBS[verb] ?? {
+    words: verb.replace(/_/g, ' '),
+    action: 'updated' as const,
+  };
   return {
     id: entry.id,
     kind,
     title: `${record} ${meaning.words}`,
     detail: summarise(changesOf(details)),
     occurredAt: entry.occurredAt.toISOString(),
-    actor: { name: person?.name ?? 'Former staff member', roleLabel: ROLE_LABELS[roleOf(details, person)] },
+    actor: {
+      name: person?.name ?? 'Former staff member',
+      roleLabel: ROLE_LABELS[roleOf(details, person)],
+    },
   };
 }

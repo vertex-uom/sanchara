@@ -12,8 +12,18 @@ import { PropertyMediaService } from './media/property-media.service.js';
 
 @Module({
   imports: [StaffModule, AuditModule],
-  controllers: [PropertiesController, PropertyMediaController, MediaFilesController],
-  providers: [PropertiesRepository, PropertiesService, PropertySettingsService, PropertyMediaRepository, PropertyMediaService],
+  controllers: [
+    PropertiesController,
+    PropertyMediaController,
+    MediaFilesController,
+  ],
+  providers: [
+    PropertiesRepository,
+    PropertiesService,
+    PropertySettingsService,
+    PropertyMediaRepository,
+    PropertyMediaService,
+  ],
   exports: [PropertiesService],
 })
 export class PropertiesModule {}

@@ -12,5 +12,7 @@ export async function getReports(
 ): Promise<ReportsData> {
   const query = new URLSearchParams({ from, to });
   if (roomType !== ALL_ROOM_TYPES) query.set("roomType", roomType);
-  return staffFetch<ReportsData>(`/v1/properties/${encodeURIComponent(propertyId)}/reports?${query}`);
+  return staffFetch<ReportsData>(
+    `/v1/properties/${encodeURIComponent(propertyId)}/reports?${query}`,
+  );
 }

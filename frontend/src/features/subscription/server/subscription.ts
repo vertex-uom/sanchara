@@ -2,7 +2,11 @@ import "server-only";
 import { apiError, type ApiError } from "@/lib/api-client/errors";
 import { ApiError as RequestError } from "@/lib/api-client/server";
 import { staffFetch } from "@/lib/auth/current-staff";
-import type { Invoice, SubscriptionDetails, SubscriptionSummary } from "../types";
+import type {
+  Invoice,
+  SubscriptionDetails,
+  SubscriptionSummary,
+} from "../types";
 
 // The company subscription comes from the API: /v1/subscription. Plan names,
 // prices, limits and features are configured there; plan changes take effect
@@ -25,7 +29,9 @@ async function act(path: string, body: unknown = {}): Promise<ApiError | null> {
 }
 
 export async function getSubscription(): Promise<SubscriptionDetails> {
-  const { subscription } = await staffFetch<{ subscription: SubscriptionDetails }>("/v1/subscription");
+  const { subscription } = await staffFetch<{
+    subscription: SubscriptionDetails;
+  }>("/v1/subscription");
   return subscription;
 }
 
@@ -38,7 +44,9 @@ export async function getSubscriptionSummary(): Promise<SubscriptionSummary> {
 export async function getInvoice(id: string): Promise<Invoice | null> {
   if (!UUID.test(id)) return null;
   try {
-    const { invoice } = await staffFetch<{ invoice: Invoice }>(`/v1/subscription/invoices/${encodeURIComponent(id)}`);
+    const { invoice } = await staffFetch<{ invoice: Invoice }>(
+      `/v1/subscription/invoices/${encodeURIComponent(id)}`,
+    );
     return invoice;
   } catch (error) {
     if (error instanceof RequestError && error.status === 404) return null;

@@ -18,12 +18,26 @@ import {
 // Same limits as the Back Office editor (frontend/src/features/packages/config.ts).
 // TODO(confirm): v8 has not set package limits. maxPrice is in whole rupees.
 export const PACKAGE_LIMITS = {
-  name: 80, tagline: 140, dayTitle: 40, dayNote: 60, itemName: 60, itemDescription: 100,
-  nights: 30, days: 14, itemsPerDay: 10, maxPrice: 10_000_000, search: 100,
+  name: 80,
+  tagline: 140,
+  dayTitle: 40,
+  dayNote: 60,
+  itemName: 60,
+  itemDescription: 100,
+  nights: 30,
+  days: 14,
+  itemsPerDay: 10,
+  maxPrice: 10_000_000,
+  search: 100,
 } as const;
 
 export const PACKAGE_STATUSES = ['active', 'draft'] as const;
-export const PACKAGE_THEMES = ['surf', 'wellness', 'hill-country', 'general'] as const;
+export const PACKAGE_THEMES = [
+  'surf',
+  'wellness',
+  'hill-country',
+  'general',
+] as const;
 export const ITEM_KINDS = ['room', 'meal', 'transfer', 'activity'] as const;
 export const PAYMENT_MODES = ['online', 'property'] as const;
 export type PackageStatusName = (typeof PACKAGE_STATUSES)[number];
@@ -31,8 +45,10 @@ export type PackageThemeName = (typeof PACKAGE_THEMES)[number];
 export type ItemKindName = (typeof ITEM_KINDS)[number];
 export type PaymentModeName = (typeof PAYMENT_MODES)[number];
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-const blankToUndefined = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value);
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+const blankToUndefined = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || undefined : value;
 
 export class ListPackagesQueryDto {
   @IsOptional()
@@ -51,7 +67,9 @@ export class ListPackagesQueryDto {
 export class CreatePackageDto {
   @Transform(trim)
   @IsString({ message: 'Enter the package name.' })
-  @Length(1, PACKAGE_LIMITS.name, { message: `Enter the package name (up to ${PACKAGE_LIMITS.name} characters).` })
+  @Length(1, PACKAGE_LIMITS.name, {
+    message: `Enter the package name (up to ${PACKAGE_LIMITS.name} characters).`,
+  })
   name: string;
 
   @IsIn(PACKAGE_THEMES, { message: 'Choose a theme.' })
@@ -59,7 +77,9 @@ export class CreatePackageDto {
 
   @IsInt({ message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
   @Min(1, { message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
-  @Max(PACKAGE_LIMITS.nights, { message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
+  @Max(PACKAGE_LIMITS.nights, {
+    message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.`,
+  })
   nights: number;
 }
 
@@ -81,7 +101,9 @@ export class PackageItemDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
-  @MaxLength(PACKAGE_LIMITS.itemDescription, { message: `Use ${PACKAGE_LIMITS.itemDescription} characters or fewer.` })
+  @MaxLength(PACKAGE_LIMITS.itemDescription, {
+    message: `Use ${PACKAGE_LIMITS.itemDescription} characters or fewer.`,
+  })
   description?: string;
 
   @IsIn(PAYMENT_MODES, { message: 'Choose paid online or pay at property.' })
@@ -108,11 +130,15 @@ export class PackageDayDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
-  @MaxLength(PACKAGE_LIMITS.dayNote, { message: `Use ${PACKAGE_LIMITS.dayNote} characters or fewer.` })
+  @MaxLength(PACKAGE_LIMITS.dayNote, {
+    message: `Use ${PACKAGE_LIMITS.dayNote} characters or fewer.`,
+  })
   note?: string;
 
   @IsArray()
-  @ArrayMaxSize(PACKAGE_LIMITS.itemsPerDay, { message: `Use ${PACKAGE_LIMITS.itemsPerDay} items or fewer a day.` })
+  @ArrayMaxSize(PACKAGE_LIMITS.itemsPerDay, {
+    message: `Use ${PACKAGE_LIMITS.itemsPerDay} items or fewer a day.`,
+  })
   @ValidateNested({ each: true })
   @Type(() => PackageItemDto)
   items: PackageItemDto[];
@@ -127,13 +153,17 @@ export class SavePackageDto {
 
   @Transform(trim)
   @IsString({ message: 'Enter the package name.' })
-  @Length(1, PACKAGE_LIMITS.name, { message: `Enter the package name (up to ${PACKAGE_LIMITS.name} characters).` })
+  @Length(1, PACKAGE_LIMITS.name, {
+    message: `Enter the package name (up to ${PACKAGE_LIMITS.name} characters).`,
+  })
   name: string;
 
   @Transform(trim)
   @IsOptional()
   @IsString()
-  @MaxLength(PACKAGE_LIMITS.tagline, { message: `Use ${PACKAGE_LIMITS.tagline} characters or fewer.` })
+  @MaxLength(PACKAGE_LIMITS.tagline, {
+    message: `Use ${PACKAGE_LIMITS.tagline} characters or fewer.`,
+  })
   tagline?: string;
 
   @IsIn(PACKAGE_STATUSES, { message: 'Choose Active or Draft.' })
@@ -141,12 +171,16 @@ export class SavePackageDto {
 
   @IsInt({ message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
   @Min(1, { message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
-  @Max(PACKAGE_LIMITS.nights, { message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.` })
+  @Max(PACKAGE_LIMITS.nights, {
+    message: `Enter 1 to ${PACKAGE_LIMITS.nights} nights.`,
+  })
   nights: number;
 
   @IsArray()
   @ArrayMinSize(1, { message: 'Add at least one day.' })
-  @ArrayMaxSize(PACKAGE_LIMITS.days, { message: `Use ${PACKAGE_LIMITS.days} days or fewer.` })
+  @ArrayMaxSize(PACKAGE_LIMITS.days, {
+    message: `Use ${PACKAGE_LIMITS.days} days or fewer.`,
+  })
   @ValidateNested({ each: true })
   @Type(() => PackageDayDto)
   days: PackageDayDto[];

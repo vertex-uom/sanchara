@@ -12,30 +12,63 @@ export class SeasonsRepository {
 
   // Earliest first, as the Rates page lists them.
   listForProperty(companyId: string, propertyId: string, db: Db = this.prisma) {
-    return db.season.findMany({ where: { companyId, propertyId }, orderBy: [{ startsOn: 'asc' }, { id: 'asc' }] });
+    return db.season.findMany({
+      where: { companyId, propertyId },
+      orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
+    });
   }
 
   // Null when the season doesn't exist or belongs to another property or company.
-  find(companyId: string, propertyId: string, id: string, db: Db = this.prisma) {
+  find(
+    companyId: string,
+    propertyId: string,
+    id: string,
+    db: Db = this.prisma,
+  ) {
     return db.season.findFirst({ where: { id, companyId, propertyId } });
   }
 
   // The first season of the property whose dates overlap [startsOn, endsOn] (both inclusive).
-  findOverlapping(propertyId: string, startsOn: Date, endsOn: Date, exceptId: string | null, db: Db = this.prisma) {
+  findOverlapping(
+    propertyId: string,
+    startsOn: Date,
+    endsOn: Date,
+    exceptId: string | null,
+    db: Db = this.prisma,
+  ) {
     return db.season.findFirst({
-      where: { propertyId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      where: {
+        propertyId,
+        startsOn: { lte: endsOn },
+        endsOn: { gte: startsOn },
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+      },
       orderBy: { startsOn: 'asc' },
     });
   }
 
   // Names are compared without case: "Peak" and "peak" are the same season.
-  findByName(propertyId: string, name: string, exceptId: string | null, db: Db = this.prisma) {
+  findByName(
+    propertyId: string,
+    name: string,
+    exceptId: string | null,
+    db: Db = this.prisma,
+  ) {
     return db.season.findFirst({
-      where: { propertyId, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+      where: {
+        propertyId,
+        name: { equals: name, mode: 'insensitive' },
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+      },
     });
   }
 
-  create(companyId: string, propertyId: string, data: SeasonData, db: Db = this.prisma) {
+  create(
+    companyId: string,
+    propertyId: string,
+    data: SeasonData,
+    db: Db = this.prisma,
+  ) {
     return db.season.create({ data: { companyId, propertyId, ...data } });
   }
 

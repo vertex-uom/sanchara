@@ -13,7 +13,11 @@ export type AuditValue =
   | { kind: 'money'; money: { amountMinor: number; currency: string } }
   | { kind: 'date'; date: string };
 
-export type AuditChange = { field: string; before: AuditValue | null; after: AuditValue | null };
+export type AuditChange = {
+  field: string;
+  before: AuditValue | null;
+  after: AuditValue | null;
+};
 
 export type AuditDetails = {
   // The actor's role when the change was made, not today's role.
@@ -25,32 +29,53 @@ export type AuditDetails = {
   changes: AuditChange[];
 };
 
-export const auditText = (value: string | null | undefined): AuditValue | null =>
+export const auditText = (
+  value: string | null | undefined,
+): AuditValue | null =>
   value === null || value === undefined ? null : { kind: 'text', text: value };
 
 // Accepts "YYYY-MM-DD" or a Date (a Prisma @db.Date column comes back as a Date at UTC midnight).
-export const auditDate = (value: string | Date | null | undefined): AuditValue | null => {
+export const auditDate = (
+  value: string | Date | null | undefined,
+): AuditValue | null => {
   if (value === null || value === undefined) return null;
-  return { kind: 'date', date: typeof value === 'string' ? value : value.toISOString().slice(0, 10) };
+  return {
+    kind: 'date',
+    date: typeof value === 'string' ? value : value.toISOString().slice(0, 10),
+  };
 };
 
-export const auditMoney = (amountMinor: number | null | undefined, currency: string): AuditValue | null =>
-  amountMinor === null || amountMinor === undefined ? null : { kind: 'money', money: { amountMinor, currency } };
+export const auditMoney = (
+  amountMinor: number | null | undefined,
+  currency: string,
+): AuditValue | null =>
+  amountMinor === null || amountMinor === undefined
+    ? null
+    : { kind: 'money', money: { amountMinor, currency } };
 
 // How one field of a record is labelled and read for the audit trail.
-export type AuditField<T> = { label: string; read: (row: T) => AuditValue | null };
+export type AuditField<T> = {
+  label: string;
+  read: (row: T) => AuditValue | null;
+};
 
 // Before/After rows for a change. Pass null as `before` for a create and as
 // `after` for a delete: every field is listed. For an update only the fields
 // that changed are listed.
-export function auditChanges<T>(fields: AuditField<T>[], before: T | null, after: T | null): AuditChange[] {
+export function auditChanges<T>(
+  fields: AuditField<T>[],
+  before: T | null,
+  after: T | null,
+): AuditChange[] {
   const rows = fields.map(({ label, read }) => ({
     field: label,
     before: before === null ? null : read(before),
     after: after === null ? null : read(after),
   }));
   if (before === null || after === null) return rows;
-  return rows.filter((row) => JSON.stringify(row.before) !== JSON.stringify(row.after));
+  return rows.filter(
+    (row) => JSON.stringify(row.before) !== JSON.stringify(row.after),
+  );
 }
 
 // AuditService.record() takes Prisma JSON; this converts without losing the type above.

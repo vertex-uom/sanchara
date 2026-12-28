@@ -33,7 +33,12 @@ describe('periodRanges', () => {
 
 describe('days', () => {
   it('lists every day inclusive', () => {
-    expect(daysBetween({ from: '2026-12-30', to: '2027-01-02' })).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+    expect(daysBetween({ from: '2026-12-30', to: '2027-01-02' })).toEqual([
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+    ]);
   });
 
   it('knows today in Sri Lanka', () => {

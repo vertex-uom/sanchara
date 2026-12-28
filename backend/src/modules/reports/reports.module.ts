@@ -11,7 +11,10 @@ import { ReportsService } from './reports.service.js';
 @Module({
   imports: [PropertiesModule, StaffModule, SubscriptionsModule],
   controllers: [ReportsController],
-  providers: [ReportsService, { provide: ReportSource, useClass: EmptyReportSource }],
+  providers: [
+    ReportsService,
+    { provide: ReportSource, useClass: EmptyReportSource },
+  ],
   exports: [ReportsService],
 })
 export class ReportsModule {}

@@ -4,13 +4,33 @@ import { PropertiesService } from '../properties/properties.service.js';
 import type { SignedInStaff } from '../staff/staff.service.js';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service.js';
 import type { ReportsQueryDto } from './dto/reports.dto.js';
-import { KPI_KEYS, changeRatio, dailySeries, kpiValue, totals, type DayFacts, type KpiKey, type KpiValue } from './kpi-math.js';
-import { colomboToday, daysBetween, periodRanges, type KpiPeriod } from './report-periods.js';
+import {
+  KPI_KEYS,
+  changeRatio,
+  dailySeries,
+  kpiValue,
+  totals,
+  type DayFacts,
+  type KpiKey,
+  type KpiValue,
+} from './kpi-math.js';
+import {
+  colomboToday,
+  daysBetween,
+  periodRanges,
+  type KpiPeriod,
+} from './report-periods.js';
 import { ReportSource, type ReportRoomType } from './report-source.js';
 
 // Reports page tabs, in display order. A plan with reports includes them all.
 // TODO(confirm): v8 has not said which reports each plan includes.
-export const REPORT_KEYS = ['occupancy', 'revenue', 'tax', 'cancellations', 'reviews'] as const;
+export const REPORT_KEYS = [
+  'occupancy',
+  'revenue',
+  'tax',
+  'cancellations',
+  'reviews',
+] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 
 // What the API returns; matches the frontend's types (features/reports/types.ts).
@@ -26,11 +46,21 @@ export type OccupancyReportView = {
   byDay: { date: string; ratio: number }[];
   byRoomType: (ReportRoomType & { ratio: number })[];
 };
-export type ReportsView = { reports: ReportKey[]; roomTypes: ReportRoomType[]; occupancy: OccupancyReportView | null };
+export type ReportsView = {
+  reports: ReportKey[];
+  roomTypes: ReportRoomType[];
+  occupancy: OccupancyReportView | null;
+};
 
 const MAX_RANGE_DAYS = 366;
 const ALL_ROOM_TYPES = 'all';
-const invalid = (fieldErrors: Record<string, string[]>) => new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid.', fieldErrors);
+const invalid = (fieldErrors: Record<string, string[]>) =>
+  new AppException(
+    HttpStatus.BAD_REQUEST,
+    'VALIDATION_FAILED',
+    'Some fields are invalid.',
+    fieldErrors,
+  );
 const occupancyOf = (facts: DayFacts[]) => {
   const value = kpiValue('occupancy', totals(facts));
   return value.kind === 'ratio' ? value.ratio : 0;
@@ -45,7 +75,13 @@ export class ReportsService {
     private readonly source: ReportSource,
   ) {}
 
-  async kpi(actor: SignedInStaff, propertyId: string, key: KpiKey, period: KpiPeriod, today = colomboToday()): Promise<KpiView> {
+  async kpi(
+    actor: SignedInStaff,
+    propertyId: string,
+    key: KpiKey,
+    period: KpiPeriod,
+    today = colomboToday(),
+  ): Promise<KpiView> {
     await this.properties.requireForCompany(propertyId, actor.company.id);
     const { current, previous, comparisonLabel } = periodRanges(period, today);
     const [now, before] = await Promise.all([
@@ -65,35 +101,61 @@ export class ReportsService {
     };
   }
 
-  async reports(actor: SignedInStaff, propertyId: string, query: ReportsQueryDto): Promise<ReportsView> {
+  async reports(
+    actor: SignedInStaff,
+    propertyId: string,
+    query: ReportsQueryDto,
+  ): Promise<ReportsView> {
     await this.properties.requireForCompany(propertyId, actor.company.id);
     const range = { from: query.from, to: query.to };
-    if (Number.isNaN(Date.parse(range.from))) throw invalid({ from: ['Enter the start date.'] });
-    if (Number.isNaN(Date.parse(range.to))) throw invalid({ to: ['Enter the end date.'] });
-    if (range.to < range.from) throw invalid({ to: ['The end date must be on or after the start date.'] });
+    if (Number.isNaN(Date.parse(range.from)))
+      throw invalid({ from: ['Enter the start date.'] });
+    if (Number.isNaN(Date.parse(range.to)))
+      throw invalid({ to: ['Enter the end date.'] });
+    if (range.to < range.from)
+      throw invalid({
+        to: ['The end date must be on or after the start date.'],
+      });
     const days = daysBetween(range);
-    if (days.length > MAX_RANGE_DAYS) throw invalid({ to: ['Choose a range of a year or less.'] });
+    if (days.length > MAX_RANGE_DAYS)
+      throw invalid({ to: ['Choose a range of a year or less.'] });
 
     const subscription = await this.subscriptions.findCurrent(actor.company.id);
     const reports = subscription?.plan.hasReports ? [...REPORT_KEYS] : [];
     const roomTypes = await this.source.roomTypes(propertyId);
     if (!reports.length) return { reports, roomTypes, occupancy: null };
 
-    const roomType = query.roomType && query.roomType !== ALL_ROOM_TYPES ? query.roomType : null;
-    const facts = (await this.source.facts(propertyId, range.from, range.to)).filter((fact) => !roomType || fact.roomTypeId === roomType);
+    const roomType =
+      query.roomType && query.roomType !== ALL_ROOM_TYPES
+        ? query.roomType
+        : null;
+    const facts = (
+      await this.source.facts(propertyId, range.from, range.to)
+    ).filter((fact) => !roomType || fact.roomTypeId === roomType);
     // No units to sell in the range: nothing to report.
-    if (!facts.some((fact) => fact.available > 0)) return { reports, roomTypes, occupancy: null };
+    if (!facts.some((fact) => fact.available > 0))
+      return { reports, roomTypes, occupancy: null };
 
     const sum = totals(facts);
     return {
       reports,
       roomTypes,
       occupancy: {
-        kpis: Object.fromEntries(KPI_KEYS.map((key) => [key, kpiValue(key, sum)])) as Record<KpiKey, KpiValue>,
-        byDay: days.map((date) => ({ date, ratio: occupancyOf(facts.filter((fact) => fact.date === date)) })),
+        kpis: Object.fromEntries(
+          KPI_KEYS.map((key) => [key, kpiValue(key, sum)]),
+        ) as Record<KpiKey, KpiValue>,
+        byDay: days.map((date) => ({
+          date,
+          ratio: occupancyOf(facts.filter((fact) => fact.date === date)),
+        })),
         byRoomType: roomTypes
           .filter((type) => !roomType || type.id === roomType)
-          .map((type) => ({ ...type, ratio: occupancyOf(facts.filter((fact) => fact.roomTypeId === type.id)) })),
+          .map((type) => ({
+            ...type,
+            ratio: occupancyOf(
+              facts.filter((fact) => fact.roomTypeId === type.id),
+            ),
+          })),
       },
     };
   }

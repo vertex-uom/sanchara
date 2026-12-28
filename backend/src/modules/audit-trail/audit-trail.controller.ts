@@ -15,20 +15,32 @@ export class AuditTrailController {
   // ?from&to (Sri Lanka days) &category &staffId &role &action &q &page
   @Get('audit')
   @StaffRoles('owner')
-  page(@CurrentStaff() actor: SignedInStaff, @PropertyId() propertyId: string, @Query() query: AuditQueryDto) {
+  page(
+    @CurrentStaff() actor: SignedInStaff,
+    @PropertyId() propertyId: string,
+    @Query() query: AuditQueryDto,
+  ) {
     return this.trail.page(actor, propertyId, query);
   }
 
   @Get('audit/:entryId')
   @StaffRoles('owner')
-  async entry(@CurrentStaff() actor: SignedInStaff, @PropertyId() propertyId: string, @Param('entryId', ParseUUIDPipe) entryId: string) {
+  async entry(
+    @CurrentStaff() actor: SignedInStaff,
+    @PropertyId() propertyId: string,
+    @Param('entryId', ParseUUIDPipe) entryId: string,
+  ) {
     return { entry: await this.trail.entry(actor, propertyId, entryId) };
   }
 
   // Overview's "Recent activity": Owner and Manager.
   @Get('activity')
   @StaffRoles('owner', 'manager')
-  async activity(@CurrentStaff() actor: SignedInStaff, @PropertyId() propertyId: string, @Query() query: ActivityQueryDto) {
+  async activity(
+    @CurrentStaff() actor: SignedInStaff,
+    @PropertyId() propertyId: string,
+    @Query() query: ActivityQueryDto,
+  ) {
     return { entries: await this.trail.activity(actor, propertyId, query) };
   }
 }

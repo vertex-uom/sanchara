@@ -35,7 +35,8 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const HTTPS_URL = { protocols: ['https'], require_protocol: true };
 const URL_MESSAGE = 'Enter a full link starting with https://';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 // Optional text: blank means "not set".
 const blankToNull = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -53,7 +54,9 @@ class VersionedSettingsDto {
 export class BasicSettingsDto extends VersionedSettingsDto {
   @Transform(trim)
   @IsString()
-  @Length(1, SETTINGS_LIMITS.name, { message: `Enter the property name (up to ${SETTINGS_LIMITS.name} characters).` })
+  @Length(1, SETTINGS_LIMITS.name, {
+    message: `Enter the property name (up to ${SETTINGS_LIMITS.name} characters).`,
+  })
   name: string;
 
   // A property type name, e.g. "guest-house"; checked against the list in the service.
@@ -64,7 +67,9 @@ export class BasicSettingsDto extends VersionedSettingsDto {
 
   @Transform(trim)
   @IsString()
-  @Length(1, SETTINGS_LIMITS.description, { message: `Enter a short description (up to ${SETTINGS_LIMITS.description} characters).` })
+  @Length(1, SETTINGS_LIMITS.description, {
+    message: `Enter a short description (up to ${SETTINGS_LIMITS.description} characters).`,
+  })
   description: string;
 
   @IsOptional()
@@ -76,7 +81,9 @@ export class BasicSettingsDto extends VersionedSettingsDto {
   // Not in the future; checked in the service against today's year.
   @IsOptional()
   @IsInt({ message: 'Enter a year.' })
-  @Min(SETTINGS_LIMITS.minYear, { message: `Enter a year from ${SETTINGS_LIMITS.minYear}.` })
+  @Min(SETTINGS_LIMITS.minYear, {
+    message: `Enter a year from ${SETTINGS_LIMITS.minYear}.`,
+  })
   establishedYear?: number | null;
 
   @IsOptional()
@@ -90,9 +97,16 @@ export class ContactSettingsDto extends VersionedSettingsDto {
   @Matches(PHONE, { message: 'Enter a phone number, like +94 77 123 4567.' })
   phone: string;
 
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @IsEmail({}, { message: 'Enter a valid email address, like name@example.com.' })
-  @MaxLength(254, { message: 'Enter a valid email address, like name@example.com.' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail(
+    {},
+    { message: 'Enter a valid email address, like name@example.com.' },
+  )
+  @MaxLength(254, {
+    message: 'Enter a valid email address, like name@example.com.',
+  })
   email: string;
 
   @Transform(blankToNull)
@@ -108,18 +122,24 @@ export class ContactSettingsDto extends VersionedSettingsDto {
 
   @Transform(trim)
   @IsString()
-  @Length(1, SETTINGS_LIMITS.addressLine, { message: `Enter the street address (up to ${SETTINGS_LIMITS.addressLine} characters).` })
+  @Length(1, SETTINGS_LIMITS.addressLine, {
+    message: `Enter the street address (up to ${SETTINGS_LIMITS.addressLine} characters).`,
+  })
   addressLine1: string;
 
   @Transform(blankToNull)
   @IsOptional()
   @IsString()
-  @MaxLength(SETTINGS_LIMITS.addressLine, { message: `Use ${SETTINGS_LIMITS.addressLine} characters or fewer.` })
+  @MaxLength(SETTINGS_LIMITS.addressLine, {
+    message: `Use ${SETTINGS_LIMITS.addressLine} characters or fewer.`,
+  })
   addressLine2?: string | null;
 
   @Transform(trim)
   @IsString()
-  @Length(1, SETTINGS_LIMITS.town, { message: `Enter the town or city (up to ${SETTINGS_LIMITS.town} characters).` })
+  @Length(1, SETTINGS_LIMITS.town, {
+    message: `Enter the town or city (up to ${SETTINGS_LIMITS.town} characters).`,
+  })
   town: string;
 
   // A Sri Lankan district name; checked against the list in the service.
@@ -165,7 +185,9 @@ export class PoliciesSettingsDto extends VersionedSettingsDto {
 
   @Transform(trim)
   @IsString()
-  @MaxLength(SETTINGS_LIMITS.houseRules, { message: `Use ${SETTINGS_LIMITS.houseRules} characters or fewer.` })
+  @MaxLength(SETTINGS_LIMITS.houseRules, {
+    message: `Use ${SETTINGS_LIMITS.houseRules} characters or fewer.`,
+  })
   houseRules: string;
 }
 
@@ -173,14 +195,19 @@ export class AmenitiesSettingsDto extends VersionedSettingsDto {
   @IsArray()
   @ArrayMaxSize(AMENITY_KEYS.length)
   @ArrayUnique({ message: 'Choose each amenity once.' })
-  @IsIn(AMENITY_KEYS, { each: true, message: 'Choose amenities from the list.' })
+  @IsIn(AMENITY_KEYS, {
+    each: true,
+    message: 'Choose amenities from the list.',
+  })
   amenities: string[];
 }
 
 export class IntegrationsSettingsDto extends VersionedSettingsDto {
   @Transform(blankToNull)
   @IsOptional()
-  @Matches(/^G-[A-Z0-9]{4,12}$/, { message: 'Enter the measurement ID, like G-AB12CD34EF.' })
+  @Matches(/^G-[A-Z0-9]{4,12}$/, {
+    message: 'Enter the measurement ID, like G-AB12CD34EF.',
+  })
   googleAnalyticsId?: string | null;
 
   @Transform(blankToNull)
@@ -216,26 +243,40 @@ export class IntegrationsSettingsDto extends VersionedSettingsDto {
 export class AdvancedSettingsDto extends VersionedSettingsDto {
   @Transform(blankToNull)
   @IsOptional()
-  @Matches(/^[A-Za-z0-9/-]{3,30}$/, { message: 'Use letters, numbers, / and - only.' })
+  @Matches(/^[A-Za-z0-9/-]{3,30}$/, {
+    message: 'Use letters, numbers, / and - only.',
+  })
   sltdaNumber?: string | null;
 
   @Transform(blankToNull)
   @IsOptional()
-  @Matches(/^\d{9}-?\d{4}$/, { message: 'Enter the VAT number, like 123456789-7000.' })
+  @Matches(/^\d{9}-?\d{4}$/, {
+    message: 'Enter the VAT number, like 123456789-7000.',
+  })
   vatNumber?: string | null;
 
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
   @Matches(/^[A-Z0-9]{2,6}$/, { message: 'Use 2 to 6 letters or numbers.' })
   invoicePrefix: string;
 
   @IsInt({ message: 'Enter a whole number of days.' })
-  @Min(SETTINGS_LIMITS.bookingWindowDays.min, { message: `Enter ${SETTINGS_LIMITS.bookingWindowDays.min} to ${SETTINGS_LIMITS.bookingWindowDays.max} days.` })
-  @Max(SETTINGS_LIMITS.bookingWindowDays.max, { message: `Enter ${SETTINGS_LIMITS.bookingWindowDays.min} to ${SETTINGS_LIMITS.bookingWindowDays.max} days.` })
+  @Min(SETTINGS_LIMITS.bookingWindowDays.min, {
+    message: `Enter ${SETTINGS_LIMITS.bookingWindowDays.min} to ${SETTINGS_LIMITS.bookingWindowDays.max} days.`,
+  })
+  @Max(SETTINGS_LIMITS.bookingWindowDays.max, {
+    message: `Enter ${SETTINGS_LIMITS.bookingWindowDays.min} to ${SETTINGS_LIMITS.bookingWindowDays.max} days.`,
+  })
   bookingWindowDays: number;
 
   @IsInt({ message: 'Enter a whole number of hours.' })
-  @Min(SETTINGS_LIMITS.minNoticeHours.min, { message: `Enter ${SETTINGS_LIMITS.minNoticeHours.min} to ${SETTINGS_LIMITS.minNoticeHours.max} hours.` })
-  @Max(SETTINGS_LIMITS.minNoticeHours.max, { message: `Enter ${SETTINGS_LIMITS.minNoticeHours.min} to ${SETTINGS_LIMITS.minNoticeHours.max} hours.` })
+  @Min(SETTINGS_LIMITS.minNoticeHours.min, {
+    message: `Enter ${SETTINGS_LIMITS.minNoticeHours.min} to ${SETTINGS_LIMITS.minNoticeHours.max} hours.`,
+  })
+  @Max(SETTINGS_LIMITS.minNoticeHours.max, {
+    message: `Enter ${SETTINGS_LIMITS.minNoticeHours.min} to ${SETTINGS_LIMITS.minNoticeHours.max} hours.`,
+  })
   minNoticeHours: number;
 }
 

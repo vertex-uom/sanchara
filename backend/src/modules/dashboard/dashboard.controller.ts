@@ -11,7 +11,10 @@ export class DashboardController {
   constructor(private readonly attention: AttentionService) {}
 
   @Get('attention')
-  async items(@CurrentStaff() actor: SignedInStaff, @Param('propertyId', ParseUUIDPipe) propertyId: string) {
+  async items(
+    @CurrentStaff() actor: SignedInStaff,
+    @Param('propertyId', ParseUUIDPipe) propertyId: string,
+  ) {
     return { items: await this.attention.items(actor, propertyId) };
   }
 }
