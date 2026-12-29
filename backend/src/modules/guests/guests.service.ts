@@ -1,8 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app-exception.js';
+import { toApiName, type KebabName } from '../../common/validation/api-names.js';
 import { isUniqueViolation } from '../../common/prisma/db.js';
-import type { Guest } from '../../generated/prisma/client.js';
-import { GuestsRepository } from './guests.repository.js';
+import type { Guest, GuestResidency } from '../../generated/prisma/client.js';
+import { GuestsRepository, type ProfileChanges } from './guests.repository.js';
+
+export type GuestResidencyName = KebabName<GuestResidency>;
 
 // What the API exposes about a guest.
 export type GuestProfile = {
@@ -10,6 +13,8 @@ export type GuestProfile = {
   fullName: string;
   email: string;
   mobile: string | null;
+  whatsapp: string | null;
+  residency: GuestResidencyName | null;
   emailVerified: boolean;
   createdAt: string;
 };
@@ -20,10 +25,17 @@ export function toProfile(guest: Guest): GuestProfile {
     fullName: guest.fullName,
     email: guest.email,
     mobile: guest.mobile,
+    whatsapp: guest.whatsapp,
+    residency: guest.residency && toApiName(guest.residency),
     emailVerified: guest.emailVerifiedAt !== null,
     createdAt: guest.createdAt.toISOString(),
   };
 }
+
+const RESIDENCIES: Record<GuestResidencyName, GuestResidency> = { resident: 'RESIDENT', 'non-resident': 'NON_RESIDENT' };
+export const RESIDENCY_NAMES = Object.keys(RESIDENCIES) as GuestResidencyName[];
+
+export type ProfileEdit = Omit<ProfileChanges, 'residency'> & { residency?: GuestResidencyName | null };
 
 // Guest accounts. Callers pass normalised email and mobile values.
 @Injectable()
@@ -74,6 +86,11 @@ export class GuestsService {
       if (isUniqueViolation(error)) return null;
       throw error;
     }
+  }
+
+  async updateProfile(guestId: string, { residency, ...changes }: ProfileEdit): Promise<GuestProfile> {
+    const guest = await this.repository.updateProfile(guestId, { ...changes, residency: residency && RESIDENCIES[residency] });
+    return toProfile(guest);
   }
 
   setPasswordHash(guestId: string, hash: string) {

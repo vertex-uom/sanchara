@@ -10,6 +10,9 @@ export type Guest = {
   fullName: string;
   email: string;
   mobile: string | null;
+  whatsapp: string | null;
+  // Resident rates are in LKR, non-resident in USD; null until chosen.
+  residency: "resident" | "non-resident" | null;
   emailVerified: boolean;
   createdAt: string;
 };
