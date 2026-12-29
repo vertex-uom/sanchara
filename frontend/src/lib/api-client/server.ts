@@ -17,7 +17,7 @@ export class ApiError extends Error {
 }
 
 type ApiFetchOptions = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "PATCH";
   body?: unknown;
   // Guest/staff session token from the BFF cookie.
   token?: string | null;

@@ -1,7 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
+import type { GuestResidency } from '../../generated/prisma/client.js';
 
 type NewGuest = { fullName: string; email: string; mobile: string | null };
+// Fields left undefined keep their value; null clears an optional one.
+export type ProfileChanges = {
+  fullName?: string;
+  mobile?: string | null;
+  whatsapp?: string | null;
+  residency?: GuestResidency | null;
+};
 type GoogleIdentity = { subject: string; email: string };
 
 // Prisma access for guests and their credentials. Only GuestsService uses it.
@@ -54,6 +62,10 @@ export class GuestsRepository {
       if (removePassword) await tx.passwordCredential.deleteMany({ where: { guestId } });
       return tx.guest.update({ where: { id: guestId }, data: { emailVerifiedAt: new Date() } });
     });
+  }
+
+  updateProfile(guestId: string, { fullName, mobile, whatsapp, residency }: ProfileChanges) {
+    return this.prisma.guest.update({ where: { id: guestId }, data: { fullName, mobile, whatsapp, residency } });
   }
 
   async setPasswordHash(guestId: string, hash: string) {

@@ -23,17 +23,29 @@ enum IdentityProvider {
   @@map("identity_provider")
 }
 
+// Decides the rate a guest is shown: resident LKR, non-resident USD.
+enum GuestResidency {
+  RESIDENT
+  NON_RESIDENT
+
+  @@map("guest_residency")
+}
+
 model Guest {
-  id              String      @id @default(uuid(7)) @db.Uuid
-  fullName        String      @map("full_name") @db.VarChar(120)
+  id              String          @id @default(uuid(7)) @db.Uuid
+  fullName        String          @map("full_name") @db.VarChar(120)
   // Stored trimmed and lowercased; the unique index is the lookup index.
-  email           String      @unique @db.VarChar(254)
+  email           String          @unique @db.VarChar(254)
   // E.164, e.g. +94771234567.
-  mobile          String?     @db.VarChar(16)
-  status          GuestStatus @default(ACTIVE)
-  emailVerifiedAt DateTime?   @map("email_verified_at") @db.Timestamptz(3)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  mobile          String?         @db.VarChar(16)
+  // E.164; booking messages also go here when set.
+  whatsapp        String?         @db.VarChar(16)
+  // Null until the guest chooses.
+  residency       GuestResidency?
+  status          GuestStatus     @default(ACTIVE)
+  emailVerifiedAt DateTime?       @map("email_verified_at") @db.Timestamptz(3)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   passwordCredential PasswordCredential?
   externalIdentities ExternalIdentity[]

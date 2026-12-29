@@ -14,7 +14,8 @@ test.describe("traveller sign up and sign in", () => {
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByText(guest.fullName)).toBeVisible();
+    // The header shows the name too.
+    await expect(page.getByRole("main").getByText(guest.fullName)).toBeVisible();
     await expect(page.getByText("+94771234567")).toBeVisible();
 
     await page.goto("/");

@@ -75,6 +75,39 @@ describe('Guest auth (e2e)', () => {
     expect(after.body).toEqual({ status: 401, code: 'UNAUTHENTICATED', message: 'Please sign in.' });
   });
 
+  it('a guest edits their own details; the email never changes', async () => {
+    const created = await register({ fullName: 'Guest', email: 'guest@example.com', password: PASSWORD }).expect(201);
+    const { token } = created.body.session;
+    const other = await register({ fullName: 'Other', email: 'other@example.com', password: PASSWORD }).expect(201);
+    const edit = (body: Record<string, unknown>) => request(http).patch('/v1/me').set('Authorization', `Bearer ${token}`).send(body);
+
+    const saved = await edit({ fullName: '  Nimal Perera ', mobile: '+94 77 123 4567' }).expect(200);
+    expect(saved.body).toMatchObject({ audience: 'guest', guest: { fullName: 'Nimal Perera', mobile: '+94771234567', email: 'guest@example.com' } });
+    expect((await me(token).expect(200)).body).toEqual(saved.body);
+
+    // A field left out keeps its value; an empty mobile removes the number.
+    expect((await edit({ fullName: 'Nimal' }).expect(200)).body.guest).toMatchObject({ fullName: 'Nimal', mobile: '+94771234567' });
+    expect((await edit({ mobile: '' }).expect(200)).body.guest).toMatchObject({ fullName: 'Nimal', mobile: null });
+
+    const rates = await edit({ whatsapp: '+94 71-222 3344', residency: 'non-resident' }).expect(200);
+    expect(rates.body.guest).toMatchObject({ whatsapp: '+94712223344', residency: 'non-resident', fullName: 'Nimal' });
+    expect((await edit({ whatsapp: null, residency: null }).expect(200)).body.guest).toMatchObject({ whatsapp: null, residency: null });
+
+    expect((await me(other.body.session.token).expect(200)).body.guest).toMatchObject({ fullName: 'Other', mobile: null });
+  });
+
+  it('refuses invalid profile edits and visitors who are not signed in', async () => {
+    const created = await register({ fullName: 'Guest', email: 'guest@example.com', password: PASSWORD }).expect(201);
+    const { token } = created.body.session;
+    const edit = (body: Record<string, unknown>) => request(http).patch('/v1/me').set('Authorization', `Bearer ${token}`).send(body);
+
+    const invalid = await edit({ fullName: '   ', mobile: '0771234567', whatsapp: 'abc', residency: 'MARTIAN' }).expect(400);
+    expect(Object.keys(invalid.body.fieldErrors).sort()).toEqual(['fullName', 'mobile', 'residency', 'whatsapp']);
+    await edit({ fullName: null }).expect(400);
+    await request(http).patch('/v1/me').send({ fullName: 'Nobody' }).expect(401);
+    expect((await me(token).expect(200)).body.guest).toMatchObject({ fullName: 'Guest', mobile: null, email: 'guest@example.com' });
+  });
+
   it('login works with remember me and drops unsafe return-to targets', async () => {
     await register({ fullName: 'Guest', email: 'guest@example.com', password: PASSWORD }).expect(201);
 
