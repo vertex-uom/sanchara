@@ -43,8 +43,8 @@ export function clampPage(requested: number, total: number, pageSize: number) {
   return { page: Math.min(requested, pageCount), pageCount };
 }
 
-// Central directory search for guests. Shows only listed properties of active
-// companies (suspended companies are hidden).
+// Central directory search for guests. Shows only listed, active properties of
+// active companies (suspended companies are hidden).
 @Injectable()
 export class DirectoryService {
   constructor(

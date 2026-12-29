@@ -18,8 +18,9 @@ shape `{ status, code, message, fieldErrors }`.
 
 ## Rules
 
-- Only **listed** properties (`properties.is_listed`) of **ACTIVE** companies appear.
-  Pending-setup and suspended companies are hidden.
+- Only **listed** (`properties.is_listed`) and **ACTIVE** (`properties.status`) properties of
+  **ACTIVE** companies appear. Pending-setup and suspended companies are hidden, and so are
+  properties the Owner made inactive in Property Settings.
 - **Property types come from the database** (`property_types`). Clients send the `code`
   (e.g. `GUEST_HOUSE`) and show the `name`. The front end must not hard-code its own list.
 - `rating` is the average of **published** reviews, rounded to one decimal, or `null` when

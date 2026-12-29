@@ -99,6 +99,21 @@ describe('Directory (e2e)', () => {
     expect(response.body.total).toBe(1);
   });
 
+  it('hides inactive properties from search, type counts and featured until they are active again', async () => {
+    await listing({ name: 'Shown', slug: 'shown', featuredRank: 1 });
+    const closed = await listing({ name: 'Closed', slug: 'closed', featuredRank: 2 });
+    const slugs = (items: { slug: string }[]) => items.map((item) => item.slug);
+
+    await prisma.property.update({ where: { id: closed.id }, data: { status: 'INACTIVE' } });
+    const hidden = await get('/properties').expect(200);
+    expect(slugs(hidden.body.items)).toEqual(['shown']);
+    expect(hidden.body.typeCounts).toContainEqual({ code: 'GUEST_HOUSE', name: 'Guest House', count: 1 });
+    expect(slugs((await get('/featured').expect(200)).body)).toEqual(['shown']);
+
+    await prisma.property.update({ where: { id: closed.id }, data: { status: 'ACTIVE' } });
+    expect(slugs((await get('/properties').expect(200)).body.items)).toEqual(['shown', 'closed']);
+  });
+
   it('a property with no published reviews has no rating', async () => {
     const property = await listing({ name: 'New Place', slug: 'new-place', ratings: [2] });
     await prisma.review.updateMany({ where: { propertyId: property.id }, data: { status: 'HIDDEN' } });

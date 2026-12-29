@@ -37,8 +37,9 @@ const ORDER_BY: Record<DirectorySort, Prisma.Sql> = {
   reviews: Prisma.raw('p.review_count DESC, p.rating_avg DESC NULLS LAST, p.id'),
 };
 
-// What a guest may see: listed properties of active companies.
-const VISIBLE = Prisma.sql`p.is_listed AND c.status = 'ACTIVE'`;
+// What a guest may see: listed properties of active companies, unless the Owner
+// made the property inactive.
+const VISIBLE = Prisma.sql`p.is_listed AND p.status = 'ACTIVE' AND c.status = 'ACTIVE'`;
 
 // The card's columns. The cover is unique per property (partial unique index).
 const CARD_SELECT = Prisma.sql`
