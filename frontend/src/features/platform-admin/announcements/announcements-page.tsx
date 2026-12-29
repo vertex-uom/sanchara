@@ -18,10 +18,10 @@ type Props = {
   params?: Promise<{ announcementId: string }>;
 };
 
-// Announcements: platform messages to company staff (Back Office banner,
-// email, or both). The design's help centre, maintenance-notice tab, KPIs,
-// push channel and region targeting have no module behind them and are
-// intentionally absent. Section and page live in the URL.
+// Announcements: platform messages to company staff, delivered as system
+// notifications (never email or WhatsApp). The design's help centre,
+// maintenance-notice tab, KPIs and region targeting have no module behind them
+// and are intentionally absent. Section and page live in the URL.
 export function AnnouncementsPage({ searchParams, params }: Props) {
   const item = adminNavItem("announcements");
   return (
@@ -70,8 +70,8 @@ function WorkspaceSkeleton() {
   return (
     <div aria-busy="true" className="flex flex-col gap-5">
       <span className="sr-only">Loading announcements</span>
-      <AdminSkeleton className="h-[34px] w-80 max-w-full" />
-      <AdminSkeleton className="h-[520px] rounded-[14px]" />
+      <AdminSkeleton className="h-8.5 w-80 max-w-full" />
+      <AdminSkeleton className="h-130 rounded-[14px]" />
     </div>
   );
 }
