@@ -34,7 +34,7 @@ export function ConflictBox({ conflicts, propertyUnits }: ConflictBoxProps) {
             <CircleAlert aria-hidden="true" className={cn("size-4 shrink-0", CONFLICT_BOX.icon)} />
             {countLabel(count)}
           </h3>
-          <p className="mt-1.5 text-xs text-office-label">The selected dates overlap with existing reservations or holds.</p>
+          <p className="mt-1.5 text-xs text-office-label">The selected dates overlap with existing reservations, holds or blocks.</p>
 
           <ul className="mt-3 flex flex-col gap-2">
             {conflicts.map((conflict) => {

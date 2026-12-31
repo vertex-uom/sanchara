@@ -23,4 +23,10 @@ export class RoomTypesRepository {
   update(propertyId: string, id: string, data: RoomTypeData) {
     return this.prisma.roomType.update({ where: { id, propertyId }, data });
   }
+
+  // False when it doesn't exist. The database refuses while units still use it.
+  async delete(propertyId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.roomType.deleteMany({ where: { id, propertyId } });
+    return count > 0;
+  }
 }

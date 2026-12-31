@@ -13,6 +13,7 @@ import type { RoomsApi } from "../api";
 import { useRoomsAndUnits } from "../hooks/use-rooms-and-units";
 import { groupUnitsByType } from "../stats";
 import { FOCUS_SCOPE } from "../status-tokens";
+import { DeleteDialog, type DeleteTarget } from "./delete-dialog";
 import { RoomTypeGroup } from "./room-type-group";
 import { RoomTypePanel } from "./room-type-panel";
 import { RoomsToolbar } from "./rooms-toolbar";
@@ -59,6 +60,8 @@ export function RoomsWorkspace({ propertyId, place, canManageRooms, api }: Rooms
   const [panelDirty, setPanelDirty] = useState(false);
   const [pending, setPending] = useState<{ next: Panel | null } | null>(null);
   const onDirtyChange = useCallback((dirty: boolean) => setPanelDirty(dirty), []);
+  // The unit or room type waiting for "Delete?" to be confirmed.
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   // The control that opened the panel, to get focus back when it closes.
   const opener = useRef<HTMLElement | null>(null);
 
@@ -85,6 +88,15 @@ export function RoomsWorkspace({ propertyId, place, canManageRooms, api }: Rooms
     }
     if (panelDirty) setPending({ next });
     else goTo(next);
+  }
+
+  async function deleteTarget(target: DeleteTarget) {
+    setAnnounce(true);
+    if (target.kind === "unit") await rooms.deleteUnit(target.unit.id);
+    else await rooms.deleteRoomType(target.roomType.id);
+    // Close the panel if it was editing what is now gone.
+    const open = panel?.kind === "edit-unit" ? panel.unitId : panel?.kind === "edit-type" ? panel.roomTypeId : null;
+    if (open === (target.kind === "unit" ? target.unit.id : target.roomType.id)) goTo(null);
   }
 
   const openPanel = canManageRooms ? panel : null;
@@ -125,6 +137,7 @@ export function RoomsWorkspace({ propertyId, place, canManageRooms, api }: Rooms
         }}
         onCreated={() => undefined}
         onRefresh={() => void refresh()}
+        onRequestDelete={() => setDeleting({ kind: "unit", unit: editUnit })}
       />
     );
   } else if (openPanel?.kind === "add-unit" && roomTypes.length > 0) {
@@ -155,6 +168,7 @@ export function RoomsWorkspace({ propertyId, place, canManageRooms, api }: Rooms
         onSave={(input) => rooms.updateRoomType(editType.id, input)}
         onCreated={() => undefined}
         onRefresh={() => void refresh()}
+        onRequestDelete={() => setDeleting({ kind: "room-type", roomType: editType })}
       />
     );
   } else if (openPanel?.kind === "add-type") {
@@ -281,12 +295,23 @@ export function RoomsWorkspace({ propertyId, place, canManageRooms, api }: Rooms
                   selectedUnitId={openPanel?.kind === "edit-unit" ? openPanel.unitId : null}
                   onSelectUnit={canManageRooms ? (unitId) => requestPanel({ kind: "edit-unit", unitId }) : undefined}
                   onEditRoomType={canManageRooms ? (roomTypeId) => requestPanel({ kind: "edit-type", roomTypeId }) : undefined}
+                  onDeleteRoomType={canManageRooms ? (target) => setDeleting({ kind: "room-type", roomType: target }) : undefined}
                 />
               ))
             )}
           </div>
 
           {panelNode}
+
+          {deleting ? (
+            <DeleteDialog
+              target={deleting}
+              unitCount={deleting.kind === "room-type" ? units.filter((u) => u.roomTypeId === deleting.roomType.id).length : 0}
+              onClose={() => setDeleting(null)}
+              onDelete={deleteTarget}
+              onRefresh={() => void refresh()}
+            />
+          ) : null}
 
           <ConfirmDialog
             open={pending !== null}

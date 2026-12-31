@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { RoomTypeInputDto } from './dto/room-type.dto.js';
 import { RoomTypesService } from './room-types.service.js';
 
@@ -19,5 +19,11 @@ export class RoomTypesController {
   @Put(':roomTypeId')
   update(@Param('propertyId') propertyId: string, @Param('roomTypeId') roomTypeId: string, @Body() input: RoomTypeInputDto) {
     return this.roomTypes.update(propertyId, roomTypeId, input);
+  }
+
+  @Delete(':roomTypeId')
+  @HttpCode(204)
+  delete(@Param('propertyId') propertyId: string, @Param('roomTypeId') roomTypeId: string) {
+    return this.roomTypes.delete(propertyId, roomTypeId);
   }
 }

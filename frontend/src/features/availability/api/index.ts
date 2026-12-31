@@ -1,8 +1,7 @@
 import type { AvailabilityApi } from "./availability";
-import { mockAvailabilityApi } from "./availability.mock";
+import { serverAvailabilityApi } from "./availability.client";
 
 export type { AvailabilityApi } from "./availability";
 
-// The implementation the app uses. Swap for the NestJS client when it lands;
-// nothing else changes.
-export const availabilityApi: AvailabilityApi = mockAvailabilityApi;
+// The implementation the app uses.
+export const availabilityApi: AvailabilityApi = serverAvailabilityApi;

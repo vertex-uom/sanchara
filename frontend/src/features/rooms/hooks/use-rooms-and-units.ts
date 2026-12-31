@@ -106,6 +106,24 @@ export function useRoomsAndUnits(propertyId: string, api: RoomsApi = roomsApi) {
     [api, propertyId, mutate],
   );
 
+  const deleteUnit = useCallback(
+    (unitId: string) =>
+      mutate(async () => {
+        await api.deleteUnit(propertyId, unitId);
+        setUnits((current) => current.filter((u) => u.id !== unitId));
+      }),
+    [api, propertyId, mutate],
+  );
+
+  const deleteRoomType = useCallback(
+    (roomTypeId: string) =>
+      mutate(async () => {
+        await api.deleteRoomType(propertyId, roomTypeId);
+        setRoomTypes((current) => current.filter((t) => t.id !== roomTypeId));
+      }),
+    [api, propertyId, mutate],
+  );
+
   return {
     roomTypes,
     units,
@@ -119,5 +137,7 @@ export function useRoomsAndUnits(propertyId: string, api: RoomsApi = roomsApi) {
     updateUnit,
     createRoomType,
     updateRoomType,
+    deleteUnit,
+    deleteRoomType,
   };
 }

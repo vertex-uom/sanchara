@@ -15,7 +15,7 @@ import {
   ROOM_TYPE_NAME_TAKEN,
   type RoomTypeFormValues,
 } from "../validation";
-import { Field, FIELD, PanelFooter, PanelHeader, PanelShell } from "./panel-shell";
+import { Field, FIELD, PanelDeleteButton, PanelFooter, PanelHeader, PanelShell } from "./panel-shell";
 
 const FORM_ID = "room-type-form";
 const TITLE_ID = "room-type-panel-title";
@@ -32,6 +32,8 @@ type RoomTypePanelProps = {
   // After a successful add, so the workspace can show the new room type.
   onCreated: (roomType: RoomType) => void;
   onRefresh: () => void;
+  // Asks to delete the room type being edited.
+  onRequestDelete?: () => void;
 };
 
 // Add room type / Edit room type: name and an optional short description.
@@ -44,7 +46,7 @@ export function RoomTypePanel(props: RoomTypePanelProps) {
 }
 
 function RoomTypeForm(props: RoomTypePanelProps) {
-  const { roomType, roomTypes, saving, onRequestClose, onDirtyChange, onSave, onCreated, onRefresh } = props;
+  const { roomType, roomTypes, saving, onRequestClose, onDirtyChange, onSave, onCreated, onRefresh, onRequestDelete } = props;
   const toast = useToast();
   const editing = roomType !== undefined;
 
@@ -142,6 +144,8 @@ function RoomTypeForm(props: RoomTypePanelProps) {
             />
           )}
         </Field>
+
+        {onRequestDelete ? <PanelDeleteButton label="Delete room type" disabled={saving} onClick={onRequestDelete} /> : null}
       </form>
 
       <PanelFooter formId={FORM_ID} submitLabel="Save" canSubmit={canSubmit} saving={saving} onCancel={onRequestClose} />

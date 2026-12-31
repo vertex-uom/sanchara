@@ -20,6 +20,8 @@ const LOADING_API: RoomsApi = {
   updateUnit: never,
   createRoomType: never,
   updateRoomType: never,
+  deleteUnit: never,
+  deleteRoomType: never,
 };
 
 const ERROR_API: RoomsApi = {
@@ -29,6 +31,8 @@ const ERROR_API: RoomsApi = {
   updateUnit: fail,
   createRoomType: fail,
   updateRoomType: fail,
+  deleteUnit: fail,
+  deleteRoomType: fail,
 };
 
 const PLACE = { name: "Palm Breeze Guest House", location: "Galle, Sri Lanka" };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BedDouble, ChevronDown, Pencil } from "lucide-react";
+import { BedDouble, ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RoomType, RoomUnit } from "../types";
@@ -12,14 +12,15 @@ type RoomTypeGroupProps = {
   // Units shown, after search and status filter.
   units: RoomUnit[];
   selectedUnitId: string | null;
-  // Both left out when the viewer can't manage rooms.
+  // All left out when the viewer can't manage rooms.
   onSelectUnit?: (unitId: string) => void;
   onEditRoomType?: (roomTypeId: string) => void;
+  onDeleteRoomType?: (roomType: RoomType) => void;
 };
 
-// One room type: header with Edit and a collapse toggle, then its unit cards
+// One room type: header with Edit, Delete and a collapse toggle, then its unit cards
 // (1 column on phones, 2 on tablets, 3 on desktop). Expanded by default.
-export function RoomTypeGroup({ roomType, units, selectedUnitId, onSelectUnit, onEditRoomType }: RoomTypeGroupProps) {
+export function RoomTypeGroup({ roomType, units, selectedUnitId, onSelectUnit, onEditRoomType, onDeleteRoomType }: RoomTypeGroupProps) {
   const [expanded, setExpanded] = useState(true);
   const headingId = `room-type-${roomType.id}`;
   const panelId = `room-type-${roomType.id}-units`;
@@ -51,6 +52,17 @@ export function RoomTypeGroup({ roomType, units, selectedUnitId, onSelectUnit, o
               Edit
               <span className="sr-only"> {roomType.name} room type</span>
             </Button>
+          ) : null}
+          {onDeleteRoomType ? (
+            <button
+              type="button"
+              aria-label={`Delete ${roomType.name} room type`}
+              title="Delete room type"
+              onClick={() => onDeleteRoomType(roomType)}
+              className="focus-ring inline-flex size-11 items-center justify-center rounded-lg text-office-danger-text hover:bg-office-danger-soft md:size-9"
+            >
+              <Trash2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            </button>
           ) : null}
           <button
             type="button"

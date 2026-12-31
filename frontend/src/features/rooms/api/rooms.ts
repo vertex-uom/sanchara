@@ -9,4 +9,8 @@ export interface RoomsApi {
   updateUnit(propertyId: string, unitId: string, input: UpdateUnitInput): Promise<RoomUnit>;
   createRoomType(propertyId: string, input: RoomTypeInput): Promise<RoomType>;
   updateRoomType(propertyId: string, roomTypeId: string, input: RoomTypeInput): Promise<RoomType>;
+  // Also deletes the unit's date blocks.
+  deleteUnit(propertyId: string, unitId: string): Promise<void>;
+  // Refused while the room type has units.
+  deleteRoomType(propertyId: string, roomTypeId: string): Promise<void>;
 }

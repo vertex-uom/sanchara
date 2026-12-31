@@ -48,6 +48,7 @@ describe('Rooms & Units (e2e)', () => {
 
   afterAll(async () => {
     const property = { companyId: { in: [companyId, otherCompanyId] } };
+    await prisma.unavailableRoom.deleteMany({ where: { room: { property } } });
     await prisma.room.deleteMany({ where: { property } });
     await prisma.roomType.deleteMany({ where: { property } });
     await prisma.property.deleteMany({ where: property });
@@ -100,6 +101,35 @@ describe('Rooms & Units (e2e)', () => {
     expect(response.body).toMatchObject({ code: 'validation_failed', fieldErrors });
   });
 
+  it('deletes a unit together with its date blocks', async () => {
+    const { id } = (await http().post(url('units')).send(unit()).expect(201)).body;
+    const block = { unitIds: [id], startDate: '2030-01-01', endDate: '2030-01-02', reason: 'other' };
+    await http().post(url('blocks')).send(block).expect(201);
+    await http().delete(url(`units/${id}`)).expect(204);
+    expect(await prisma.room.count({ where: { id } })).toBe(0);
+    expect(await prisma.unavailableRoom.count({ where: { roomId: id } })).toBe(0);
+    expect((await http().delete(url(`units/${id}`)).expect(404)).body.code).toBe('unit_not_found');
+  });
+
+  it('never leaves a block behind when a unit is blocked and deleted at once', async () => {
+    const { id } = (await http().post(url('units')).send(unit()).expect(201)).body;
+    const block = { unitIds: [id], startDate: '2030-01-01', endDate: '2030-01-02', reason: 'other' };
+    const [blocked, deleted] = await Promise.all([http().post(url('blocks')).send(block), http().delete(url(`units/${id}`))]);
+    expect(deleted.status).toBe(204);
+    expect([201, 422]).toContain(blocked.status);
+    expect(await prisma.unavailableRoom.count({ where: { roomId: id } })).toBe(0);
+  });
+
+  it('deletes a room type only once it has no units', async () => {
+    const type = (await http().post(url('room-types')).send({ name: 'Short-lived' }).expect(201)).body;
+    const { id } = (await http().post(url('units')).send(unit({ roomTypeId: type.id })).expect(201)).body;
+    const refused = await http().delete(url(`room-types/${type.id}`)).expect(409);
+    expect(refused.body).toMatchObject({ code: 'room_type_has_units', message: expect.stringContaining('still has units') });
+    await http().delete(url(`units/${id}`)).expect(204);
+    await http().delete(url(`room-types/${type.id}`)).expect(204);
+    expect((await http().delete(url(`room-types/${type.id}`)).expect(404)).body.code).toBe('room_type_not_found');
+  });
+
   it("hides another company's property, rooms and room types", async () => {
     for (const path of ['units', 'room-types']) {
       expect((await http().get(url(path, otherSlug)).expect(404)).body.code).toBe('property_not_found');
@@ -109,6 +139,9 @@ describe('Rooms & Units (e2e)', () => {
     expect((await http().put(url(`room-types/${otherRoomTypeId}`)).send({ name: 'x' }).expect(404)).body.code).toBe('room_type_not_found');
     const wrongType = await http().post(url('units')).send(unit({ roomTypeId: otherRoomTypeId })).expect(422);
     expect(wrongType.body.fieldErrors).toEqual({ roomTypeId: 'Choose a room type.' });
+    expect((await http().delete(url(`units/${otherRoomId}`)).expect(404)).body.code).toBe('unit_not_found');
+    expect((await http().delete(url(`room-types/${otherRoomTypeId}`)).expect(404)).body.code).toBe('room_type_not_found');
+    expect(await prisma.room.count({ where: { id: otherRoomId } })).toBe(1);
     expect((await http().put(url('units/not-an-id')).send(unit()).expect(404)).body.code).toBe('unit_not_found');
   });
 });

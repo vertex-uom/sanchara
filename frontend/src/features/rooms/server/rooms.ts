@@ -22,6 +22,14 @@ export function updateUnit(propertyId: string, unitId: string, input: UpdateUnit
   return apiFetch<RoomUnit>(`${base(propertyId)}/units/${pathId(unitId)}`, { method: "PUT", body: input });
 }
 
+export function deleteUnit(propertyId: string, unitId: string) {
+  return apiFetch<void>(`${base(propertyId)}/units/${pathId(unitId)}`, { method: "DELETE" });
+}
+
+export function deleteRoomType(propertyId: string, roomTypeId: string) {
+  return apiFetch<void>(`${base(propertyId)}/room-types/${pathId(roomTypeId)}`, { method: "DELETE" });
+}
+
 export function createRoomType(propertyId: string, input: RoomTypeInput) {
   return apiFetch<RoomType>(`${base(propertyId)}/room-types`, { method: "POST", body: input });
 }

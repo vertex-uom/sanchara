@@ -20,7 +20,7 @@ import {
   UNIT_NAME_TAKEN,
   type UnitFormValues,
 } from "../validation";
-import { Field, FIELD, LABEL, PanelFooter, PanelHeader, PanelShell } from "./panel-shell";
+import { Field, FIELD, LABEL, PanelDeleteButton, PanelFooter, PanelHeader, PanelShell } from "./panel-shell";
 import { UnitStatusBadge } from "./unit-status-badge";
 
 const PLACEHOLDER_PHOTO = "/images/room-placeholder.jpg";
@@ -45,6 +45,8 @@ type UnitPanelProps = {
   onCreated: (unit: RoomUnit) => void;
   // Re-reads the units quietly (after a save lost a race).
   onRefresh: () => void;
+  // Asks to delete the unit being edited.
+  onRequestDelete?: () => void;
 };
 
 // Add unit / Edit unit panel: (edit only) a summary, then name, room type,
@@ -59,7 +61,7 @@ export function UnitPanel(props: UnitPanelProps) {
 
 // Remounted per unit (key) so the form starts from that unit's saved values.
 function UnitForm(props: UnitPanelProps) {
-  const { unit, defaultRoomTypeId, units, roomTypes, saving, onRequestClose, onDirtyChange, onSave, onCreated, onRefresh } = props;
+  const { unit, defaultRoomTypeId, units, roomTypes, saving, onRequestClose, onDirtyChange, onSave, onCreated, onRefresh, onRequestDelete } = props;
   const toast = useToast();
   const editing = unit !== undefined;
 
@@ -225,6 +227,8 @@ function UnitForm(props: UnitPanelProps) {
             A unit with future reservations can&apos;t be deactivated.
           </p>
         ) : null}
+
+        {onRequestDelete ? <PanelDeleteButton label="Delete unit" disabled={saving} onClick={onRequestDelete} /> : null}
       </form>
 
       <PanelFooter

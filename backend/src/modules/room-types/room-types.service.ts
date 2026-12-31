@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { notFound, validationFailed } from '../../common/errors/api-exception.js';
-import { isUniqueViolation } from '../../common/errors/prisma-errors.js';
+import { ApiException, notFound, validationFailed } from '../../common/errors/api-exception.js';
+import { isForeignKeyViolation, isMissingRow, isUniqueViolation } from '../../common/errors/prisma-errors.js';
 import type { RoomType } from '../../generated/prisma/client.js';
 import { PropertiesService } from '../properties/properties.service.js';
 import type { RoomTypeInputDto, RoomTypeResponse } from './dto/room-type.dto.js';
@@ -10,6 +10,8 @@ import { RoomTypesRepository } from './room-types.repository.js';
 function toResponse({ id, name, description }: RoomType): RoomTypeResponse {
   return { id, name, ...(description ? { description } : {}) };
 }
+
+const roomTypeNotFound = () => notFound('room_type_not_found', "This room type doesn't exist.");
 
 @Injectable()
 export class RoomTypesService {
@@ -30,8 +32,20 @@ export class RoomTypesService {
 
   async update(propertySlug: string, id: string, input: RoomTypeInputDto): Promise<RoomTypeResponse> {
     const propertyId = await this.properties.requireOwnId(propertySlug);
-    if (!(await this.belongsTo(propertyId, id))) throw notFound('room_type_not_found', "This room type doesn't exist.");
+    if (!(await this.belongsTo(propertyId, id))) throw roomTypeNotFound();
     return this.save(() => this.roomTypes.update(propertyId, id, { name: input.name, description: input.description || null }));
+  }
+
+  // Only a room type without units can be deleted.
+  async delete(propertySlug: string, id: string): Promise<void> {
+    const propertyId = await this.properties.requireOwnId(propertySlug);
+    try {
+      if (!isUUID(id) || !(await this.roomTypes.delete(propertyId, id))) throw roomTypeNotFound();
+    } catch (error) {
+      if (!isForeignKeyViolation(error)) throw error;
+      const message = 'This room type still has units. Move them to another room type or delete them first.';
+      throw new ApiException(HttpStatus.CONFLICT, 'room_type_has_units', message);
+    }
   }
 
   // For other modules: is this a room type of this property?
@@ -48,6 +62,8 @@ export class RoomTypesService {
       if (isUniqueViolation(error)) {
         throw validationFailed({ name: 'This property already has a room type with this name.' });
       }
+      // Deleted by someone else after the check above.
+      if (isMissingRow(error)) throw roomTypeNotFound();
       throw error;
     }
   }

@@ -1,4 +1,4 @@
-// Shapes returned by the availability API (mock now, NestJS later).
+// Shapes returned by the availability API.
 // Dates are date-only "YYYY-MM-DD"; instants are ISO strings with an offset.
 
 export type UnitStatus = "available" | "held" | "booked" | "blocked" | "capacity_too_small";
@@ -33,7 +33,7 @@ export type UnitAvailability = {
 };
 
 // Every room type and unit of the property (Block dates unit picker).
-export type PropertyUnits = { roomTypes: RoomType[]; units: Unit[] };
+export type PropertyUnits = { roomTypes: RoomType[]; units: (Unit & { isActive: boolean })[] };
 
 // roomTypeId "all" searches every room type.
 export type AvailabilitySearchParams = {
@@ -61,7 +61,6 @@ export type DateBlock = {
   endDate: string;
   reason: BlockReason;
   note?: string;
-  createdByName: string;
   createdAt: string;
 };
 

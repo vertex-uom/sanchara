@@ -2,6 +2,8 @@ import { fromResult } from "@/lib/api-client/result";
 import {
   createRoomTypeAction,
   createUnitAction,
+  deleteRoomTypeAction,
+  deleteUnitAction,
   listRoomTypesAction,
   listUnitsAction,
   updateRoomTypeAction,
@@ -17,4 +19,6 @@ export const serverRoomsApi: RoomsApi = {
   updateUnit: (propertyId, unitId, input) => fromResult(updateUnitAction(propertyId, unitId, input)),
   createRoomType: (propertyId, input) => fromResult(createRoomTypeAction(propertyId, input)),
   updateRoomType: (propertyId, roomTypeId, input) => fromResult(updateRoomTypeAction(propertyId, roomTypeId, input)),
+  deleteUnit: (propertyId, unitId) => fromResult(deleteUnitAction(propertyId, unitId)),
+  deleteRoomType: (propertyId, roomTypeId) => fromResult(deleteRoomTypeAction(propertyId, roomTypeId)),
 };

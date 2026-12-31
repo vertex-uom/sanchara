@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { UnitInputDto } from './dto/unit.dto.js';
 import { UnitsService } from './units.service.js';
 
@@ -19,5 +19,11 @@ export class UnitsController {
   @Put(':unitId')
   update(@Param('propertyId') propertyId: string, @Param('unitId') unitId: string, @Body() input: UnitInputDto) {
     return this.units.update(propertyId, unitId, input);
+  }
+
+  @Delete(':unitId')
+  @HttpCode(204)
+  delete(@Param('propertyId') propertyId: string, @Param('unitId') unitId: string) {
+    return this.units.delete(propertyId, unitId);
   }
 }

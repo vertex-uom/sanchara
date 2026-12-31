@@ -14,6 +14,8 @@ type ConfirmDialogProps = {
   // What will happen, shown under the title.
   children?: ReactNode;
   confirmLabel: string;
+  // Greys out Confirm when the action isn't possible; children say why.
+  confirmDisabled?: boolean;
   // The button that closes without acting.
   cancelLabel?: string;
   onConfirm: () => void;
@@ -33,6 +35,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmDisabled = false,
   cancelLabel = "Cancel",
   onConfirm,
   pending = false,
@@ -71,7 +74,7 @@ export function ConfirmDialog({
               type="button"
               variant="office-danger"
               onClick={onConfirm}
-              disabled={pending}
+              disabled={pending || confirmDisabled}
               aria-busy={pending || undefined}
               className={`${dialogButtonClass} focus-ring focus-visible:ring-0 gap-2`}
             >

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { CalendarX2, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
@@ -14,6 +15,15 @@ type DateBlocksListProps = {
   blocks: DateBlock[];
   loading: boolean;
   error?: string;
+  // The filter controls, shown above the list.
+  filters: ReactNode;
+  // True when the list is narrowed, so an empty list says so.
+  filtered: boolean;
+  // The page of one block.
+  blockHref: (blockId: string) => string;
+  // Shown under "Created by". Not saved with the block: until login exists there
+  // is only one account, so it is the signed-in user.
+  createdByName: string;
   // Rejects with an ApiError when the block can't be removed.
   onDelete: (blockId: string) => Promise<void>;
 };
@@ -26,7 +36,7 @@ function errorMessage(error: unknown) {
 
 // Existing date blocks with a confirmed Delete. Only shown to people who can
 // manage blocks.
-export function DateBlocksList({ blocks, loading, error, onDelete }: DateBlocksListProps) {
+export function DateBlocksList({ blocks, loading, error, filters, filtered, blockHref, createdByName, onDelete }: DateBlocksListProps) {
   const toast = useToast();
   const [pendingDelete, setPendingDelete] = useState<DateBlock | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -66,7 +76,7 @@ export function DateBlocksList({ blocks, loading, error, onDelete }: DateBlocksL
     body = (
       <div className="flex flex-col items-center gap-2 rounded-lg bg-office-chip px-4 py-10 text-center">
         <CalendarX2 aria-hidden="true" className="size-6 text-office-icon" strokeWidth={1.5} />
-        <p className="text-sm font-medium text-foreground">No date blocks yet</p>
+        <p className="text-sm font-medium text-foreground">{filtered ? "No date blocks match these filters" : "No date blocks yet"}</p>
       </div>
     );
   } else {
@@ -87,14 +97,18 @@ export function DateBlocksList({ blocks, loading, error, onDelete }: DateBlocksL
           <tbody>
             {blocks.map((block) => (
               <tr key={block.id} className="border-b border-border last:border-0">
-                <td className="py-3 pr-4 font-semibold text-foreground">{block.unitName}</td>
+                <td className="py-3 pr-4 font-semibold text-foreground">
+                  <Link href={blockHref(block.id)} className="focus-ring rounded-md hover:underline">
+                    {block.unitName}
+                  </Link>
+                </td>
                 <td className="py-3 pr-4 whitespace-nowrap text-foreground">{formatDateRange(block.startDate, block.endDate)}</td>
                 <td className="py-3 pr-4 text-foreground">
                   {BLOCK_REASON_LABELS[block.reason]}
                   {block.note ? <span className="block text-xs text-office-muted">{block.note}</span> : null}
                 </td>
                 <td className="py-3 pr-4 text-foreground">
-                  {block.createdByName}
+                  {createdByName}
                   <span className="block text-xs text-office-muted">{formatDate(new Date(block.createdAt))}</span>
                 </td>
                 <td className="py-3 text-right">
@@ -128,6 +142,7 @@ export function DateBlocksList({ blocks, loading, error, onDelete }: DateBlocksL
         Date blocks
       </h2>
       <p className="mt-1 mb-4 text-sm text-office-muted">Blocked units can&apos;t be booked on these dates.</p>
+      {filters}
       {body}
 
       <ConfirmDialog

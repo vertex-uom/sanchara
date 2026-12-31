@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { blockPath, hasBlockFilter } from "../block-filter";
 import { useAvailability } from "../hooks/use-availability";
+import { useBlockFilter } from "../hooks/use-block-filter";
 import type { AvailabilitySearchParams } from "../types";
 import { filterUnits, groupUnits, type UnitFilter } from "../results";
 import { FOCUS_SCOPE } from "../status-tokens";
 import { BlockDatesForm } from "./block-dates-form";
+import { BlockFilters } from "./block-filters";
 import { BlockDatesButton, BlockPanel, BlockPanelLayout } from "./block-panel";
 import { DateBlocksList } from "./date-blocks-list";
 import { ResultsSummary } from "./results-summary";
@@ -27,13 +30,15 @@ type AvailabilityWorkspaceProps = {
   place: { name: string; location: string };
   // Shows the Date blocks tab, the Block dates button and the panel.
   canManageBlocks: boolean;
+  // The signed-in user, shown as the creator of blocks.
+  userName: string;
   // Colombo date ("YYYY-MM-DD") and the search run when the page opens.
   today: string;
   initialSearch: AvailabilitySearchParams;
 };
 
 // Header, tabs and tab content of the Availability & Date Blocks page.
-export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, today, initialSearch }: AvailabilityWorkspaceProps) {
+export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, userName, today, initialSearch }: AvailabilityWorkspaceProps) {
   const tabs = canManageBlocks ? TABS : TABS.filter((tab) => tab.key !== "blocks");
   const {
     result,
@@ -64,14 +69,27 @@ export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, toda
     void search(initialSearch);
   }, [search, initialSearch]);
 
-  // Every unit (Block dates unit picker) and the existing blocks (Date blocks tab).
+  // Every unit, shared by the Block dates form and the blocks filter.
   useEffect(() => {
     if (!canManageBlocks) return;
     void loadUnits();
-    void loadBlocks();
-  }, [canManageBlocks, loadUnits, loadBlocks]);
+  }, [canManageBlocks, loadUnits]);
+  // Blocks can't be added to inactive units, but older ones can still be listed.
+  const activeUnits = useMemo(
+    () => propertyUnits && { ...propertyUnits, units: propertyUnits.units.filter((unit) => unit.isActive) },
+    [propertyUnits],
+  );
 
-  const [active, setActive] = useState<Tab>("check");
+  // The page address holds the blocks filter: /availability/{unitId}?from=...&to=...
+  const [blockFilter, setBlockFilter] = useBlockFilter(propertyId);
+  const filtered = hasBlockFilter(blockFilter);
+  const reloadBlocks = useCallback(() => loadBlocks(blockFilter), [loadBlocks, blockFilter]);
+  useEffect(() => {
+    if (canManageBlocks) void reloadBlocks();
+  }, [canManageBlocks, reloadBlocks]);
+
+  // An address with a filter opens on the list it filters.
+  const [active, setActive] = useState<Tab>(canManageBlocks && filtered ? "blocks" : "check");
   const baseId = useId();
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
@@ -99,7 +117,7 @@ export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, toda
           panel={
             <BlockPanel>
               <BlockDatesForm
-                propertyUnits={propertyUnits}
+                propertyUnits={activeUnits}
                 unitsError={unitsError?.message}
                 today={today}
                 conflicts={conflicts}
@@ -107,7 +125,10 @@ export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, toda
                 onClearConflicts={clearConflicts}
                 saving={saving}
                 onCreateBlock={createBlock}
-                onSaved={() => void refresh()}
+                onSaved={() => {
+                  void refresh();
+                  void reloadBlocks();
+                }}
               />
             </BlockPanel>
           }
@@ -191,9 +212,19 @@ export function AvailabilityWorkspace({ propertyId, place, canManageBlocks, toda
                     blocks={blocks}
                     loading={blocksLoading}
                     error={blocksError?.message}
+                    filters={<BlockFilters filter={blockFilter} propertyUnits={propertyUnits} today={today} onChange={setBlockFilter} />}
+                    filtered={filtered}
+                    blockHref={(blockId) => blockPath(propertyId, blockId)}
+                    createdByName={userName}
                     onDelete={async (blockId) => {
-                      await deleteBlock(blockId);
-                      void refresh();
+                      try {
+                        await deleteBlock(blockId);
+                        void refresh();
+                      } catch (failure) {
+                        // Someone else may have removed it: show the latest list.
+                        void reloadBlocks();
+                        throw failure;
+                      }
                     }}
                   />
                 )}

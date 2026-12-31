@@ -7,13 +7,14 @@ export type Capability =
   | "staff.read"
   | "audit.read"
   | "subscription.read"
+  | "settings.read"
   | "blocks.manage"
   | "rooms.manage";
 
 // TODO(confirm): which roles may create and remove date blocks, and add or
 // edit room types and units; for now Owner and Manager, not Front Desk.
 const ROLE_CAPABILITIES: Record<StaffRole, readonly Capability[]> = {
-  owner: ["reports.read", "staff.read", "audit.read", "subscription.read", "blocks.manage", "rooms.manage"],
+  owner: ["reports.read", "staff.read", "audit.read", "subscription.read", "settings.read", "blocks.manage", "rooms.manage"],
   manager: ["reports.read", "staff.read", "blocks.manage", "rooms.manage"],
   "front-desk": [],
 };

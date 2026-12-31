@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { LoaderCircle, X } from "lucide-react";
+import { LoaderCircle, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -148,6 +148,21 @@ export function PanelFooter({ formId, submitLabel, canSubmit, saving, onCancel }
         {saving ? "Saving…" : submitLabel}
       </Button>
     </div>
+  );
+}
+
+// Red "Delete …" at the end of an edit form; the workspace asks to confirm.
+export function PanelDeleteButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="focus-ring inline-flex h-11 w-fit items-center gap-1.5 rounded-md px-2 text-sm font-medium text-office-danger-text hover:bg-office-danger-soft disabled:opacity-50 md:h-9"
+    >
+      <Trash2 aria-hidden="true" className="size-4" />
+      {label}
+    </button>
   );
 }
 

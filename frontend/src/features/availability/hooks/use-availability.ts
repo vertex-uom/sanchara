@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { toApiError, type ApiError } from "@/lib/api-client/errors";
+import type { BlockFilter } from "../block-filter";
 import { availabilityApi, type AvailabilityApi } from "../api";
 import type {
   AvailabilityResult,
@@ -33,6 +34,7 @@ export function useAvailability(propertyId: string, api: AvailabilityApi = avail
   // Only the newest search may update the results.
   const searchSeq = useRef(0);
   const conflictSeq = useRef(0);
+  const blocksSeq = useRef(0);
 
   // The last search, so results can be refreshed after a change.
   const lastParams = useRef<AvailabilitySearchParams | null>(null);
@@ -69,17 +71,23 @@ export function useAvailability(propertyId: string, api: AvailabilityApi = avail
     }
   }, [api, propertyId]);
 
-  const loadBlocks = useCallback(async () => {
-    setBlocksLoading(true);
-    setBlocksError(null);
-    try {
-      setBlocks(await api.listBlocks(propertyId));
-    } catch (error) {
-      setBlocksError(toApiError(error));
-    } finally {
-      setBlocksLoading(false);
-    }
-  }, [api, propertyId]);
+  // Only the newest load may update the list (the filter can change quickly).
+  const loadBlocks = useCallback(
+    async (filter: BlockFilter) => {
+      const seq = ++blocksSeq.current;
+      setBlocksLoading(true);
+      setBlocksError(null);
+      try {
+        const next = await api.listBlocks(propertyId, filter);
+        if (seq === blocksSeq.current) setBlocks(next);
+      } catch (error) {
+        if (seq === blocksSeq.current) setBlocksError(toApiError(error));
+      } finally {
+        if (seq === blocksSeq.current) setBlocksLoading(false);
+      }
+    },
+    [api, propertyId],
+  );
 
   // Rejects with an ApiError so forms can show field errors.
   const checkConflicts = useCallback(
@@ -110,7 +118,6 @@ export function useAvailability(propertyId: string, api: AvailabilityApi = avail
       setSaving(true);
       try {
         const created = await api.createBlock(propertyId, input);
-        setBlocks((current) => [...current, ...created].sort((a, b) => a.startDate.localeCompare(b.startDate)));
         setConflicts([]);
         return created;
       } catch (error) {

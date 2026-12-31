@@ -246,9 +246,30 @@ doesn't change its units.
 | 404 | `room_type_not_found` | No such room type in this property |
 | 422 | `validation_failed` | See the room type rules above |
 
+## 7. Delete unit
+
+`DELETE /v1/properties/{propertyId}/units/{unitId}` (capability `rooms.manage`)
+
+**204 No Content.** The unit's date blocks are deleted with it.
+
+| Status | `code` | When |
+|---|---|---|
+| 404 | `unit_not_found` | No such unit in this property |
+| 409 | `unit_in_use` | The unit has bookings (once bookings exist); nothing is deleted |
+
+## 8. Delete room type
+
+`DELETE /v1/properties/{propertyId}/room-types/{roomTypeId}` (capability `rooms.manage`)
+
+**204 No Content.**
+
+| Status | `code` | When |
+|---|---|---|
+| 404 | `room_type_not_found` | No such room type in this property |
+| 409 | `room_type_has_units` | Units (active or inactive) still use it; nothing is deleted |
+
 ## Not in this contract
 
-- Deleting room types or units
 - Uploading unit photos (`photoUrl` is read-only here)
 - Ordering room types by hand
 - Prices, rates and taxes (Rates & Seasons)

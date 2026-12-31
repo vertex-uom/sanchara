@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { notFound, validationFailed } from '../../common/errors/api-exception.js';
-import { isUniqueViolation } from '../../common/errors/prisma-errors.js';
+import { ApiException, notFound, validationFailed } from '../../common/errors/api-exception.js';
+import { isForeignKeyViolation, isMissingRow, isUniqueViolation } from '../../common/errors/prisma-errors.js';
 import type { Room } from '../../generated/prisma/client.js';
 import { PropertiesService } from '../properties/properties.service.js';
 import { RoomTypesService } from '../room-types/room-types.service.js';
@@ -21,6 +21,8 @@ function toResponse({ id, name, roomTypeId, maxGuests, isActive, photoUrl }: Roo
     hasFutureReservations: false,
   };
 }
+
+const unitNotFound = () => notFound('unit_not_found', "This unit doesn't exist.");
 
 @Injectable()
 export class UnitsService {
@@ -43,9 +45,25 @@ export class UnitsService {
 
   async update(propertySlug: string, id: string, input: UnitInputDto): Promise<UnitResponse> {
     const propertyId = await this.properties.requireOwnId(propertySlug);
-    if (!isUUID(id) || !(await this.units.find(propertyId, id))) throw notFound('unit_not_found', "This unit doesn't exist.");
+    if (!(await this.belongsTo(propertyId, id))) throw unitNotFound();
     await this.checkRoomType(propertyId, input.roomTypeId);
     return this.save(() => this.units.update(propertyId, id, input));
+  }
+
+  // Also deletes the unit's date blocks.
+  async delete(propertySlug: string, id: string): Promise<void> {
+    const propertyId = await this.properties.requireOwnId(propertySlug);
+    try {
+      if (!isUUID(id) || !(await this.units.delete(propertyId, id))) throw unitNotFound();
+    } catch (error) {
+      if (!isForeignKeyViolation(error)) throw error;
+      throw new ApiException(HttpStatus.CONFLICT, 'unit_in_use', "This unit has bookings, so it can't be deleted. Make it inactive instead.");
+    }
+  }
+
+  // For other modules: is this a unit of this property?
+  async belongsTo(propertyId: string, id: string): Promise<boolean> {
+    return isUUID(id) && (await this.units.find(propertyId, id)) !== null;
   }
 
   private async checkRoomType(propertyId: string, roomTypeId: string) {
@@ -59,6 +77,9 @@ export class UnitsService {
       return toResponse(await write());
     } catch (error) {
       if (isUniqueViolation(error)) throw validationFailed({ name: 'Another unit in this property already has this name.' });
+      // Deleted by someone else after the checks above.
+      if (isForeignKeyViolation(error)) throw validationFailed({ roomTypeId: 'Choose a room type.' });
+      if (isMissingRow(error)) throw unitNotFound();
       throw error;
     }
   }

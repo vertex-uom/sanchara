@@ -8,6 +8,16 @@ means the UI works unchanged when the mock is swapped for the real client.
 Follows [backend-architecture.md](backend-architecture.md): REST under `/v1`, one error
 shape, tenant-scoped repositories, capability-checked writes, audited block changes.
 
+## Agreed changes (these win over the text below)
+
+- **No staff details.** `createdByName` is not stored or returned, and nothing is audited yet.
+- **`GET /blocks` takes optional filters:** `unitId`, `from` and `to` (both days included), e.g.
+  `?unitId=...&from=2026-10-01&to=2026-10-31`. An unknown unit answers `404 unit_not_found`.
+- **`GET /blocks/{blockId}`** returns one `DateBlock`, or `404 block_not_found`.
+- **Listing units** uses the response in [rooms-api-contract.md](rooms-api-contract.md).
+- **No reservations or holds exist yet**, so `booked`, `held` and `restrictionViolation` are never returned.
+- **There is no login yet**, so 401 and 403 are never returned by the API.
+
 ## Endpoints at a glance
 
 | # | Method and path | Purpose | Capability |

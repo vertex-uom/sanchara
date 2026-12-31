@@ -38,6 +38,20 @@ export async function updateUnitAction(propertyId: string, unitId: string, input
   });
 }
 
+export async function deleteUnitAction(propertyId: string, unitId: string) {
+  return toResult(async () => {
+    await requireRoomsManager();
+    return rooms.deleteUnit(propertyId, unitId);
+  });
+}
+
+export async function deleteRoomTypeAction(propertyId: string, roomTypeId: string) {
+  return toResult(async () => {
+    await requireRoomsManager();
+    return rooms.deleteRoomType(propertyId, roomTypeId);
+  });
+}
+
 export async function createRoomTypeAction(propertyId: string, input: RoomTypeInput) {
   return toResult(async () => {
     await requireRoomsManager();
