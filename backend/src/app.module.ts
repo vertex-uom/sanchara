@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { TenantContextModule } from './common/tenant-context/tenant-context.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { GuestsModule } from './modules/guests/guests.module.js';
@@ -36,6 +37,7 @@ import { PlatformAdminModule } from './modules/platform-admin/platform-admin.mod
 @Module({
   imports: [
     PrismaModule,
+    TenantContextModule,
     AuthModule,
     GuestsModule,
     StaffModule,

@@ -11,3 +11,106 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// A business that owns properties (the tenant). Sign-up will add more fields later.
+model Company {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  properties Property[]
+
+  @@map("companies")
+}
+
+// A hotel or guest house. `slug` is the id used in URLs, e.g. "palm-breeze".
+model Property {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  slug      String   @unique @db.VarChar(80)
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  roomTypes RoomType[]
+  rooms     Room[]
+
+  @@index([companyId])
+  @@map("properties")
+}
+
+// Names are unique within a property, ignoring case and outer spaces (index in the migration SQL).
+model RoomType {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId  String   @map("property_id") @db.Uuid
+  name        String   @db.VarChar(50)
+  description String?  @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  rooms    Room[]
+
+  // Lets rooms reference a room type together with its property.
+  @@unique([id, propertyId])
+  @@index([propertyId])
+  @@map("room_types")
+}
+
+// A bookable room, called "unit" in the front end and the API.
+// Names are unique within a property, like room types (index in the migration SQL).
+model Room {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  roomTypeId String   @map("room_type_id") @db.Uuid
+  name       String   @db.VarChar(50)
+  // 1 to 20 (checked in the migration SQL).
+  maxGuests  Int      @map("max_guests") @db.SmallInt
+  isActive   Boolean  @default(true) @map("is_active")
+  photoUrl   String?  @map("photo_url") @db.VarChar(500)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  property         Property          @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  // Both columns, so a room can never use another property's room type.
+  roomType         RoomType          @relation(fields: [roomTypeId, propertyId], references: [id, propertyId], onDelete: Restrict)
+  unavailableDates UnavailableRoom[]
+
+  @@index([propertyId])
+  @@index([roomTypeId, propertyId])
+  @@map("rooms")
+}
+
+// Why a room is unavailable. Bookings can add a value here later.
+enum UnavailableType {
+  block
+
+  @@map("unavailable_type")
+}
+
+enum BlockReason {
+  maintenance
+  closure
+  other
+
+  @@map("block_reason")
+}
+
+// Dates a room can't be used. Both dates are included: 28 to 30 covers three nights.
+// The migration SQL makes PostgreSQL refuse overlapping dates for the same room.
+model UnavailableRoom {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  roomId    String          @map("room_id") @db.Uuid
+  startDate DateTime        @map("start_date") @db.Date
+  endDate   DateTime        @map("end_date") @db.Date
+  type      UnavailableType @default(block)
+  // Required for blocks (checked in the migration SQL).
+  reason    BlockReason?
+  notes     String?         @db.VarChar(200)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@index([roomId, startDate])
+  @@map("unavailable_rooms")
+}

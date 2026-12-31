@@ -1,4 +1,4 @@
-// Shapes returned by the rooms API (mock now, NestJS later).
+// Shapes returned by the rooms API.
 
 export interface RoomType {
   id: string;

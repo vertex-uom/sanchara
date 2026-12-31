@@ -1,7 +1,7 @@
 import type { CreateUnitInput, RoomType, RoomTypeInput, RoomUnit, UpdateUnitInput } from "../types";
 
-// Contract the UI talks to. The mock implements it today; the NestJS client
-// will implement the same interface. Failures reject with an ApiError.
+// Contract the UI talks to. rooms.client.ts implements it with the NestJS API.
+// Failures reject with an ApiError.
 export interface RoomsApi {
   listRoomTypes(propertyId: string): Promise<RoomType[]>;
   listUnits(propertyId: string): Promise<RoomUnit[]>;

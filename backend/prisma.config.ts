@@ -6,6 +6,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // Compiled from src/seed.ts by `nest start --watch`.
+    seed: 'node dist/seed.js',
   },
   datasource: {
     url: process.env['DATABASE_URL'],

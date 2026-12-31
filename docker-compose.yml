@@ -10,6 +10,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3001,http://backoffice.localhost:3001}
     # Apply pending migrations, generate the Prisma client, then run Nest in watch
     # mode with the inspector open.
     command: sh -c "npx prisma migrate deploy && npx prisma generate && npx nest start --watch --debug 0.0.0.0:9229"
