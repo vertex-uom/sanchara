@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-// The seeded owner of Palm Breeze (see src/seed.ts).
+// The seeded owner of both properties (see src/seed.ts).
 const DEFAULT_COMPANY_ID = '10000000-0000-4000-8000-000000000001';
 
 // The ONE place that says which company a request is for. There is no login yet,

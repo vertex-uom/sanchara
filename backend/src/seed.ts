@@ -5,8 +5,9 @@ import { PrismaClient, type BlockReason } from './generated/prisma/client.js';
 // Dummy data for local development. Run with:
 //   docker compose exec api npx prisma db seed
 // Safe to run again: every row has a fixed id, so nothing is added twice.
-// Existing companies, properties, room types and rooms are left as they are;
-// only the three sample blocks are moved so that one always covers today.
+// Existing companies, room types and rooms are left as they are. Only two things
+// change: each property goes back to its owner below, and the three sample blocks
+// are moved so that one always covers today.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LOCAL_HOSTS = ['postgres', 'localhost', '127.0.0.1'];
@@ -21,7 +22,8 @@ const FAMILY = '30000000-0000-4000-8000-000000000003';
 const roomId = (n: number) => `40000000-0000-4000-8000-00000000000${n}`;
 const blockId = (n: number) => `50000000-0000-4000-8000-00000000000${n}`;
 
-// The companies that own the properties.
+// The companies that own the properties. For now Palm Breeze Hotels owns both;
+// Lagoon View Hotels is kept for when the properties have separate owners again.
 const COMPANIES = [
   { id: PALM_BREEZE_COMPANY, name: 'Palm Breeze Hotels' },
   { id: LAGOON_VIEW_COMPANY, name: 'Lagoon View Hotels' },
@@ -29,7 +31,7 @@ const COMPANIES = [
 
 const PROPERTIES = [
   { id: PALM_BREEZE, companyId: PALM_BREEZE_COMPANY, slug: 'palm-breeze', name: 'Palm Breeze Guest House' },
-  { id: LAGOON_VIEW, companyId: LAGOON_VIEW_COMPANY, slug: 'lagoon-view', name: 'Lagoon View Villa' },
+  { id: LAGOON_VIEW, companyId: PALM_BREEZE_COMPANY, slug: 'lagoon-view', name: 'Lagoon View Villa' },
 ];
 
 const ROOM_TYPES = [
@@ -67,7 +69,9 @@ function dayFromToday(days: number): Date {
 async function seed(prisma: PrismaClient) {
   const skipped = await prisma.$transaction(async (tx) => {
     for (const company of COMPANIES) await tx.company.upsert({ where: { id: company.id }, create: company, update: {} });
-    for (const property of PROPERTIES) await tx.property.upsert({ where: { id: property.id }, create: property, update: {} });
+    for (const property of PROPERTIES) {
+      await tx.property.upsert({ where: { id: property.id }, create: property, update: { companyId: property.companyId } });
+    }
     // Creation times one second apart keep the display order.
     const start = Date.now();
     for (const [index, roomType] of ROOM_TYPES.entries()) {
