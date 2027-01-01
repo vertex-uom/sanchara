@@ -17,7 +17,8 @@ export class ApiError extends Error {
 }
 
 type ApiFetchOptions = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  // JSON-encoded, except FormData (a file upload), which is sent as is.
   body?: unknown;
   // Guest/staff session token from the BFF cookie.
   token?: string | null;
@@ -41,8 +42,10 @@ export async function apiFetch<T>(path: string, { method = "GET", body, token }:
   const base = process.env.API_INTERNAL_URL;
   if (!base) throw new Error("API_INTERNAL_URL is not set");
 
+  // A FormData body is a file upload: fetch sets its multipart content type.
+  const isForm = body instanceof FormData;
   const requestHeaders = new Headers({ accept: "application/json" });
-  if (body !== undefined) requestHeaders.set("content-type", "application/json");
+  if (body !== undefined && !isForm) requestHeaders.set("content-type", "application/json");
   if (token) requestHeaders.set("authorization", `Bearer ${token}`);
   const clientIp = visitorIp((await headers()).get("x-forwarded-for"));
   if (clientIp) requestHeaders.set("x-forwarded-for", clientIp);
@@ -52,7 +55,7 @@ export async function apiFetch<T>(path: string, { method = "GET", body, token }:
     response = await fetch(new URL(path, base), {
       method,
       headers: requestHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });

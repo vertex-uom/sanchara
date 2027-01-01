@@ -1,5 +1,10 @@
 import type { KebabName } from '../../common/validation/api-names.js';
-import type { CancellationPolicy, PropertyCategory, PropertyStatus, SmokingPolicy } from '../../generated/prisma/client.js';
+import type {
+  CancellationPolicy,
+  PropertyCategory,
+  PropertyStatus,
+  SmokingPolicy,
+} from '../../generated/prisma/client.js';
 
 // Sanchara lists Sri Lankan properties only (districts are Sri Lankan).
 export const PROPERTY_COUNTRY = 'Sri Lanka';
@@ -48,7 +53,27 @@ export type PropertyCategoryName = KebabName<PropertyCategory>;
 export type CancellationPolicyName = KebabName<CancellationPolicy>;
 export type SmokingPolicyName = KebabName<SmokingPolicy>;
 
-export const PROPERTY_STATUS_NAMES: readonly PropertyStatusName[] = ['active', 'inactive'];
-export const CATEGORY_NAMES: readonly PropertyCategoryName[] = ['beachfront', 'city', 'hill-country', 'wildlife', 'lakeside', 'heritage', 'rural'];
-export const CANCELLATION_NAMES: readonly CancellationPolicyName[] = ['flexible', 'moderate', 'strict', 'non-refundable'];
-export const SMOKING_NAMES: readonly SmokingPolicyName[] = ['not-allowed', 'designated-areas', 'allowed'];
+export const PROPERTY_STATUS_NAMES: readonly PropertyStatusName[] = [
+  'active',
+  'inactive',
+];
+export const CATEGORY_NAMES: readonly PropertyCategoryName[] = [
+  'beachfront',
+  'city',
+  'hill-country',
+  'wildlife',
+  'lakeside',
+  'heritage',
+  'rural',
+];
+export const CANCELLATION_NAMES: readonly CancellationPolicyName[] = [
+  'flexible',
+  'moderate',
+  'strict',
+  'non-refundable',
+];
+export const SMOKING_NAMES: readonly SmokingPolicyName[] = [
+  'not-allowed',
+  'designated-areas',
+  'allowed',
+];
