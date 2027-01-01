@@ -22,7 +22,7 @@ const invalidCredentials = () =>
   new AppException(HttpStatus.UNAUTHORIZED, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
 
 // Prefixed so admin counters never mix with guest or staff ones.
-const lockKey = (email: string) => `admin:${sha256(email)}`;
+export const adminLoginKey = (email: string) => `admin:${sha256(email)}`;
 
 // Platform admin sign-in: email + password, or Google for existing admins.
 // TODO(admin-2fa): the agreed design
@@ -42,17 +42,17 @@ export class AdminAuthService {
   // Every failure is the same 401, and unknown emails cost the same argon2 work.
   async login(input: AdminLoginDto, ip: string): Promise<AdminAuthResult> {
     await this.limits.consume(`admin-login:ip:${ip}`, LIMITS.loginPerIp);
-    await this.limits.assertNotLocked(lockKey(input.email));
+    await this.limits.assertNotLocked(adminLoginKey(input.email));
 
     const admin = await this.admins.findByEmailWithPassword(input.email);
     const hash = admin?.status === 'ACTIVE' ? admin.passwordCredential?.hash : undefined;
     const valid = hash ? await this.passwords.verify(hash, input.password) : await this.passwords.verifyDummy(input.password);
     if (!admin || !hash || !valid) {
-      await this.limits.recordLoginFailure(lockKey(input.email));
+      await this.limits.recordLoginFailure(adminLoginKey(input.email));
       throw invalidCredentials();
     }
 
-    await this.limits.clearLoginFailures(lockKey(input.email));
+    await this.limits.clearLoginFailures(adminLoginKey(input.email));
     if (this.passwords.needsRehash(hash)) await this.admins.setPasswordHash(admin.id, await this.passwords.hash(input.password));
     return this.signIn(admin);
   }

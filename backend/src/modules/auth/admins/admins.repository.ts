@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Db } from '../../../common/prisma/db.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 
 // Prisma access for platform admins and their credentials. Only AdminsService uses it.
@@ -58,7 +59,7 @@ export class AdminsRepository {
     await this.prisma.platformAdmin.update({ where: { id: adminId }, data: { lastSignInAt: new Date() } });
   }
 
-  async setPasswordHash(adminId: string, hash: string) {
-    await this.prisma.adminPasswordCredential.update({ where: { adminId }, data: { hash, changedAt: new Date() } });
+  async setPasswordHash(adminId: string, hash: string, db: Db = this.prisma) {
+    await db.adminPasswordCredential.update({ where: { adminId }, data: { hash, changedAt: new Date() } });
   }
 }

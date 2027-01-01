@@ -1,7 +1,7 @@
 # Development helpers. See DOCKER_DEV.md.
 DC := docker compose
 
-.PHONY: help env-check up down build logs ps migrate seed admin psql redis-cli \
+.PHONY: help env-check up down build logs ps migrate seed admin reset-admin-password psql redis-cli \
         shell-api shell-web reset-db add-api add-web rebuild-api rebuild-web clean
 
 help:
@@ -34,6 +34,10 @@ seed: ## Run prisma db seed
 admin: ## Create a platform admin (email=... name="..."; prints a password)
 	@test -n "$(email)" -a -n "$(name)" || { echo 'Usage: make admin email=<email> name="<full name>"'; exit 1; }
 	$(DC) exec api node dist/create-admin.js --email "$(email)" --name "$(name)"
+
+reset-admin-password: ## Reset an existing dev platform admin password (email=...)
+	@test -n "$$email" || { echo 'Usage: make reset-admin-password email=<email>'; exit 1; }
+	$(DC) exec api node dist/reset-admin-password.js --email "$$email"
 
 psql: ## Open psql in the postgres container
 	$(DC) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

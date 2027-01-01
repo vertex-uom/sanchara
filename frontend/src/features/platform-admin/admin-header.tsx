@@ -1,14 +1,15 @@
-import { Search, Zap } from "lucide-react";
+import { Search } from "lucide-react";
 import { DashboardNotifications } from "@/components/notifications/dashboard-notifications";
 import type { AdminUser } from "@/lib/auth/admin";
 import { AdminDrawerButton } from "./admin-sidebar-frame";
 import { AdminUserMenu } from "./admin-user-menu";
 import { ProvinceFilterMenu } from "./province-filter-menu";
+import { QuickActionsMenu } from "./quick-actions-menu";
 import { listProvinces, provinceLabel, readProvinceFilter } from "./server/province-filter";
 import { ICON_STROKE } from "./sidebar-modes";
 
-// Placeholder copy from the design. Each control is inert until its feature
-// lands; see the TODOs on each one.
+// Placeholder copy from the design; the search box is inert until platform
+// search lands (see its TODO).
 const SEARCH_PLACEHOLDER = "Search owners, properties, users, IDs, tickets…";
 
 // The province filter: options from the API, the current choice from its cookie.
@@ -36,22 +37,6 @@ function GlobalSearch() {
   );
 }
 
-// TODO(quick-actions): open the quick actions menu.
-function QuickActions() {
-  return (
-    <button
-      type="button"
-      aria-disabled="true"
-      className="focus-ring flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-admin-primary px-3.5 py-2.25 text-sm font-medium text-white sm:min-h-0"
-    >
-      <Zap aria-hidden="true" strokeWidth={ICON_STROKE} className="size-4 sm:hidden" />
-      <span className="hidden sm:inline">Quick actions</span>
-      <span className="sr-only sm:hidden">Quick actions</span>
-      <span className="sr-only"> (coming soon)</span>
-    </button>
-  );
-}
-
 export function AdminHeader({ user }: { user: AdminUser }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 bg-admin-canvas px-4 sm:gap-4 sm:px-6 md:h-20 md:gap-5 md:px-8">
@@ -59,7 +44,7 @@ export function AdminHeader({ user }: { user: AdminUser }) {
       <RegionSelector />
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-3 md:gap-5">
-        <QuickActions />
+        <QuickActionsMenu />
         <DashboardNotifications variant="admin" />
         <AdminUserMenu fullName={user.fullName} roleLabel={user.roleLabel} />
       </div>

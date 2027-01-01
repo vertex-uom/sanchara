@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../../common/errors/app-exception.js';
-import { isUniqueViolation } from '../../../common/prisma/db.js';
+import { type Db, isUniqueViolation } from '../../../common/prisma/db.js';
 import type { AdminStatus, PlatformAdmin } from '../../../generated/prisma/client.js';
 import { AdminsRepository } from './admins.repository.js';
 
@@ -112,7 +112,7 @@ export class AdminsService {
     return this.repository.recordSignIn(adminId);
   }
 
-  setPasswordHash(adminId: string, hash: string) {
-    return this.repository.setPasswordHash(adminId, hash);
+  setPasswordHash(adminId: string, hash: string, db?: Db) {
+    return this.repository.setPasswordHash(adminId, hash, db);
   }
 }

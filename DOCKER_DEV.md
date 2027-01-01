@@ -30,6 +30,7 @@ lockfile changed. The images themselves hold no dependencies.
 | `make migrate [name=...]` | `prisma migrate dev` in the api container: creates a new migration after a schema change. Existing migrations apply automatically (`prisma migrate deploy`) whenever the api starts. |
 | `make seed` | Dev data: a demo company and an Owner invite (the link is printed in the output). Re-run for a fresh link. |
 | `make admin email=... name="..."` | Create a platform admin. Prints a random password once (or set `ADMIN_PASSWORD`). |
+| `make reset-admin-password email=...` | Reset an active platform admin's password in the local dev stack. Keeps the account, signs out its admin sessions and clears its login lock. Save the new random password printed once in your terminal. |
 | `make psql` / `make redis-cli` | Database / Redis shells. |
 | `make shell-api` / `make shell-web` | Bash in the app container. |
 | `make reset-db` | `prisma migrate reset` after typing `yes`. Deletes all dev data. |
