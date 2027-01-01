@@ -7,7 +7,8 @@ import { formatMoney } from "@/lib/format/money";
 import { AdminField, AdminInput, AdminSelect } from "../components/form";
 import { AdminButton, AdminButtonLink, AdminCard } from "../components/ui";
 import { ICON_STROKE } from "../sidebar-modes";
-import type { CompanyDraft, CreatedCompany, OnboardingOptions, OnboardingPlan } from "../types";
+import { MAX_PAID_MONTHS, MAX_TRIAL_DAYS } from "../billing-limits";
+import type { CompanyAccessDraft, CompanyDraft, CreatedCompany, OnboardingOptions, OnboardingPlan } from "../types";
 import { checkSubdomain, createCompany, type SubdomainAvailability } from "./actions";
 import { FIELD_STEP, SUBDOMAIN_PATTERN, emailError, emptyDraft, phoneError, toSubdomain, validateStep, type FieldKey, type StepErrors, type StepKey } from "./draft";
 import { InvitePanel } from "./invite-panel";
@@ -34,6 +35,9 @@ const DRAFT_FIELD: Record<string, FieldKey | undefined> = {
   "company.subdomain": "subdomain",
   "company.town": "town",
   "company.planCode": "plan",
+  "access.trialDays": "trialDays",
+  "access.paidMonths": "paidMonths",
+  "access.paymentNote": "paymentNote",
   "property.name": "propertyName",
   "property.typeCode": "type",
   "property.line1": "line1",
@@ -140,6 +144,7 @@ export function CreateCompanyWizard({ options }: { options: OnboardingOptions })
     .filter(Boolean)
     .join(", ");
   const typeName = propertyTypes.find((t) => t.code === draft.property.typeCode)?.name ?? "";
+  const plan = plans.find((p) => p.code === draft.company.planCode);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -176,6 +181,16 @@ export function CreateCompanyWizard({ options }: { options: OnboardingOptions })
               </Field>
             </div>
             <PlanPicker plans={plans} value={draft.company.planCode} error={errors.plan} onChange={(planCode) => patch("company", { planCode })} />
+            <AccessPicker
+              access={draft.access}
+              plan={plan}
+              errors={errors}
+              onChange={(changes) => {
+                patch("access", changes);
+                // Choosing another kind hides the other kinds' fields, so their errors go too.
+                if (changes.kind) setErrors((current) => omit(current, ["trialDays", "paidMonths", "paymentNote"]));
+              }}
+            />
           </StepBody>
         ) : null}
 
@@ -254,7 +269,7 @@ export function CreateCompanyWizard({ options }: { options: OnboardingOptions })
         {step.key === "review" ? (
           <StepBody title="Review" description="Check the details, then create the company.">
             <div className="grid gap-3 md:grid-cols-3">
-              <Summary icon={Building2} title="Company" onEdit={() => goTo(0)} rows={[["Name", draft.company.name], ["Site", `${draft.company.subdomain}.${platformDomain}`], ["Town", draft.company.town], ["Plan", planLabel(plans, draft.company.planCode)]]} />
+              <Summary icon={Building2} title="Company" onEdit={() => goTo(0)} rows={[["Name", draft.company.name], ["Site", `${draft.company.subdomain}.${platformDomain}`], ["Town", draft.company.town], ["Plan", planLabel(plans, draft.company.planCode)], ["Access", accessLabel(draft.access)]]} />
               <Summary icon={Hotel} title="First property" onEdit={() => goTo(1)} rows={[["Name", draft.property.name], ["Type", typeName], ["Address", addressSummary]]} />
               <Summary icon={UserRound} title="Owner" onEdit={() => goTo(2)} rows={[["Name", draft.owner.fullName], ["Email", draft.owner.email], ["Phone", draft.owner.phone]]} />
             </div>
@@ -262,9 +277,22 @@ export function CreateCompanyWizard({ options }: { options: OnboardingOptions })
               <h3 className="mb-2 text-[12.5px] font-semibold text-admin-heading">When you create</h3>
               <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[12.5px] text-admin-body">
                 <li>The company is opened with status Pending setup, its first property and the chosen plan.</li>
+                {draft.access.kind === "paid" ? (
+                  <li>
+                    A payment for {monthsLabel(draft.access.paidMonths)}
+                    {plan ? ` at ${formatMoney(plan.monthlyPrice)} per month` : ""} is recorded as an invoice. The paid time starts today.
+                  </li>
+                ) : null}
                 <li>An Owner account is created for {draft.owner.email || "the Owner"}, with no password yet.</li>
                 <li>You get a single-use invite link, valid for 72 hours, on the next screen. Email isn&apos;t connected yet, so send it to the Owner yourself.</li>
-                <li>When the Owner opens it and sets a password, the company becomes Active.</li>
+                <li>
+                  When the Owner opens it and sets a password, the company becomes Active
+                  {draft.access.kind === "trial"
+                    ? ` and its ${draft.access.trialDays}-day free trial starts. When the trial ends without a payment, the company is locked until you record one.`
+                    : draft.access.kind === "paid"
+                      ? ". When the paid time ends without a new payment, the company is locked until you record one."
+                      : ", but with no trial it is locked straight away: the Owner sees only Billing until you record a payment."}
+                </li>
                 <li>Everything is recorded in the audit log under your name.</li>
               </ol>
             </div>
@@ -323,6 +351,13 @@ function subdomainHint(subdomain: string, platformDomain: string, availability: 
   const host = `${subdomain || "subdomain"}.${platformDomain}`;
   if (!availability) return host;
   return availability.available ? `${host} · available` : availability.reason === "taken" ? `${host} · already in use` : host;
+}
+
+const monthsLabel = (months: string) => `${months} ${months.trim() === "1" ? "month" : "months"}`;
+
+function accessLabel({ kind, trialDays, paidMonths }: CompanyAccessDraft) {
+  if (kind === "trial") return `${trialDays}-day free trial`;
+  return kind === "paid" ? `Already paid · ${monthsLabel(paidMonths)}` : "No trial";
 }
 
 function planLabel(plans: OnboardingPlan[], code: string) {
@@ -423,6 +458,53 @@ function PlanPicker({ plans, value, error, onChange }: { plans: OnboardingPlan[]
         <p id={`${name}-error`} role="alert" className="mt-1 text-[11px] text-admin-danger">
           {error}
         </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+const ACCESS_KINDS: { kind: CompanyAccessDraft["kind"]; label: string; description: string }[] = [
+  { kind: "trial", label: "Free trial", description: "Starts the day the Owner accepts the invite." },
+  { kind: "none", label: "No trial", description: "Locked until you record the first payment." },
+  { kind: "paid", label: "Already paid", description: "The Owner has paid; access runs from today." },
+];
+
+// The access the company starts with. Only the chosen kind's fields show.
+function AccessPicker({ access, plan, errors, onChange }: { access: CompanyAccessDraft; plan: OnboardingPlan | undefined; errors: StepErrors; onChange: (changes: Partial<CompanyAccessDraft>) => void }) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[11px] leading-[14px] font-medium text-admin-muted-text">Access</legend>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {ACCESS_KINDS.map(({ kind, label, description }) => {
+          const selected = access.kind === kind;
+          return (
+            <label key={kind} className={cn("focus-within:focus-ring flex cursor-pointer flex-col gap-1 rounded-[10px] border p-3 transition-colors motion-reduce:transition-none", selected ? "border-admin-primary bg-admin-primary-soft" : "border-admin-border hover:bg-admin-muted/60")}>
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold text-admin-heading">{label}</span>
+                <input type="radio" name={name} value={kind} checked={selected} onChange={() => onChange({ kind })} className="size-4 accent-admin-primary" />
+              </span>
+              <span className="text-[11.5px] leading-snug text-admin-muted-text">{description}</span>
+            </label>
+          );
+        })}
+      </div>
+      {access.kind === "trial" ? (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <Field label="Trial length in days" id={`${name}-trial-days`} error={errors.trialDays} hint="14 days unless you change it.">
+            <AdminInput id={`${name}-trial-days`} type="number" inputMode="numeric" min={1} max={MAX_TRIAL_DAYS} step={1} value={access.trialDays} onChange={(e) => onChange({ trialDays: e.target.value })} />
+          </Field>
+        </div>
+      ) : null}
+      {access.kind === "paid" ? (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <Field label="Months paid for" id={`${name}-paid-months`} error={errors.paidMonths} hint={plan ? `${formatMoney(plan.monthlyPrice)} per month on the ${plan.name} plan · 12 = one year` : "12 = one year"}>
+            <AdminInput id={`${name}-paid-months`} type="number" inputMode="numeric" min={1} max={MAX_PAID_MONTHS} step={1} value={access.paidMonths} onChange={(e) => onChange({ paidMonths: e.target.value })} />
+          </Field>
+          <Field label="Payment note (optional)" id={`${name}-payment-note`} error={errors.paymentNote} hint="Kept on the invoice.">
+            <AdminInput id={`${name}-payment-note`} value={access.paymentNote} onChange={(e) => onChange({ paymentNote: e.target.value })} placeholder="e.g. Bank transfer, reference 4471" maxLength={200} />
+          </Field>
+        </div>
       ) : null}
     </fieldset>
   );

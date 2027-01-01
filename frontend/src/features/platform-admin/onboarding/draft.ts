@@ -1,4 +1,5 @@
 import { normaliseSriLankanPhone, phoneError as checkPhone } from "@/lib/forms/phone";
+import { DEFAULT_TRIAL_DAYS, MAX_PAID_MONTHS, MAX_TRIAL_DAYS, wholeNumber } from "../billing-limits";
 import type { CompanyDraft } from "../types";
 
 // The create-company draft: empty values, client-side checks that match the
@@ -16,6 +17,7 @@ export function emptyDraft(planCode: string): CompanyDraft {
     company: { name: "", subdomain: "", town: "", planCode },
     property: { name: "", typeCode: "", line1: "", line2: "", city: "", districtId: "", postalCode: "" },
     owner: { fullName: "", email: "", phone: "" },
+    access: { kind: "trial", trialDays: String(DEFAULT_TRIAL_DAYS), paidMonths: "12", paymentNote: "" },
   };
 }
 
@@ -46,6 +48,9 @@ export type FieldKey =
   | "subdomain"
   | "town"
   | "plan"
+  | "trialDays"
+  | "paidMonths"
+  | "paymentNote"
   | "propertyName"
   | "type"
   | "line1"
@@ -64,6 +69,9 @@ export const FIELD_STEP: Record<FieldKey, StepKey> = {
   subdomain: "company",
   town: "company",
   plan: "company",
+  trialDays: "company",
+  paidMonths: "company",
+  paymentNote: "company",
   propertyName: "property",
   type: "property",
   line1: "property",
@@ -82,6 +90,9 @@ export const API_FIELDS: Record<string, FieldKey> = {
   "company.subdomain": "subdomain",
   "company.town": "town",
   "company.planCode": "plan",
+  "billing.trialDays": "trialDays",
+  "billing.paidMonths": "paidMonths",
+  "billing.paymentNote": "paymentNote",
   "property.name": "propertyName",
   "property.typeCode": "type",
   "property.address.line1": "line1",
@@ -105,6 +116,10 @@ export function validateStep(step: StepKey, draft: CompanyDraft, reserved: reado
     else if (reserved.includes(subdomain)) errors.subdomain = "This subdomain is reserved by the platform.";
     if (!between(town, 1, 80)) errors.town = "Enter the town or area.";
     if (!planCode) errors.plan = "Choose a plan.";
+    const { kind, trialDays, paidMonths, paymentNote } = draft.access;
+    if (kind === "trial" && wholeNumber(trialDays, 1, MAX_TRIAL_DAYS) === null) errors.trialDays = `Enter 1 to ${MAX_TRIAL_DAYS} days, or choose No trial.`;
+    if (kind === "paid" && wholeNumber(paidMonths, 1, MAX_PAID_MONTHS) === null) errors.paidMonths = `Enter 1 to ${MAX_PAID_MONTHS} months.`;
+    if (kind === "paid" && paymentNote.trim().length > 200) errors.paymentNote = "Use at most 200 characters.";
   }
   if (step === "property") {
     const { name, typeCode, line1, line2, city, districtId, postalCode } = draft.property;
@@ -129,7 +144,7 @@ export function validateStep(step: StepKey, draft: CompanyDraft, reserved: reado
 
 // Blank optional fields are left out.
 export function toRequestBody(draft: CompanyDraft) {
-  const { company, property, owner } = draft;
+  const { company, property, owner, access } = draft;
   const optional = (value: string) => (value.trim() ? value.trim() : undefined);
   return {
     company: { name: company.name.trim(), subdomain: company.subdomain, town: company.town.trim(), planCode: company.planCode },
@@ -145,5 +160,10 @@ export function toRequestBody(draft: CompanyDraft) {
       },
     },
     owner: { fullName: owner.fullName.trim(), email: owner.email.trim().toLowerCase(), phone: normaliseSriLankanPhone(owner.phone) },
+    // Already paid: no trial, the months start today. Otherwise a trial (0 days = none) from the day the Owner accepts.
+    billing:
+      access.kind === "paid"
+        ? { paidMonths: Number(access.paidMonths), paymentNote: optional(access.paymentNote) }
+        : { trialDays: access.kind === "trial" ? Number(access.trialDays) : 0 },
   };
 }

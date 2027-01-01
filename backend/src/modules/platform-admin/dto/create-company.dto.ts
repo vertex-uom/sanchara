@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsDefined, IsEmail, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { LK_PHONE_PATTERN, normaliseEmail, normaliseSriLankanPhone } from '../../../common/validation/normalise.js';
 import { SUBDOMAIN_PATTERN } from '../../domains/domains.service.js';
+import { MAX_PAID_MONTHS, MAX_TRIAL_DAYS } from '../../subscriptions/billing.rules.js';
 
 type Value = { value: unknown };
 const trim = ({ value }: Value) => (typeof value === 'string' ? value.trim() : value);
@@ -13,6 +14,8 @@ const email = ({ value }: Value) => (typeof value === 'string' ? normaliseEmail(
 const phone = ({ value }: Value) => (typeof value === 'string' ? normaliseSriLankanPhone(value) : value);
 
 const CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+const DAYS_MESSAGE = `Enter a whole number of days (0 to ${MAX_TRIAL_DAYS}).`;
+const MONTHS_MESSAGE = `Enter a whole number of months (1 to ${MAX_PAID_MONTHS}).`;
 
 export class CompanyInputDto {
   @Transform(trim)
@@ -111,8 +114,33 @@ export class OwnerInputDto {
   phone: string;
 }
 
+// The access the company starts with. Left out: the default trial.
+export class BillingInputDto {
+  // Days of free trial from the day the Owner accepts the invite; 0 = no trial.
+  @IsOptional()
+  @IsInt({ message: DAYS_MESSAGE })
+  @Min(0, { message: DAYS_MESSAGE })
+  @Max(MAX_TRIAL_DAYS, { message: DAYS_MESSAGE })
+  trialDays?: number;
+
+  // The Owner has already paid for this many months; they start today and
+  // there is no trial.
+  @IsOptional()
+  @IsInt({ message: MONTHS_MESSAGE })
+  @Min(1, { message: MONTHS_MESSAGE })
+  @Max(MAX_PAID_MONTHS, { message: MONTHS_MESSAGE })
+  paidMonths?: number;
+
+  // E.g. how the payment was received. Kept on the invoice.
+  @IsOptional()
+  @Transform(optionalText)
+  @IsString()
+  @Length(1, 200, { message: 'Keep the note under 200 characters.' })
+  paymentNote?: string;
+}
+
 // Everything the platform team enters to open a company: the company, its
-// first property and its Owner.
+// first property, its Owner and (optionally) the access it starts with.
 export class CreateCompanyDto {
   @IsDefined()
   @ValidateNested()
@@ -128,4 +156,9 @@ export class CreateCompanyDto {
   @ValidateNested()
   @Type(() => OwnerInputDto)
   owner: OwnerInputDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BillingInputDto)
+  billing?: BillingInputDto;
 }

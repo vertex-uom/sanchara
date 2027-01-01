@@ -142,11 +142,11 @@ export class StaffAuthService {
     const staff = staffId === pending.id ? await this.staff.activate(pending.id, hash) : null;
     if (!staff) throw inviteInvalid();
     // The Owner of a company the platform team created has finished setup: the
-    // company and its subscription become active together. Who took over the
-    // Owner account, and from where, is recorded.
+    // company becomes active and its trial starts. Who took over the Owner
+    // account, and from where, is recorded.
     if (staff.role === 'OWNER') {
       await this.prisma.$transaction(async (tx) => {
-        if (await this.companies.completeSetup(staff.companyId, tx)) await this.subscriptions.activateCurrent(staff.companyId, tx);
+        if (await this.companies.completeSetup(staff.companyId, tx)) await this.subscriptions.beginAccess(staff.companyId, tx);
         await this.audit.record(
           {
             actor: { type: 'STAFF', id: staff.id },

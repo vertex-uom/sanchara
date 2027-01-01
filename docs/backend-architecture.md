@@ -112,7 +112,7 @@ flowchart TB
 | Booking core | `tax` | Pure tax calculation (Service Charge, TDL, SSCL, VAT) from configuration by effective date. Formulas, order, bases and rates are open. | tax configuration |
 | Money | `payments` | Gateway-neutral payments. Gateway chosen by currency (PayHere for LKR, international card for USD). Idempotent webhooks. Emits payment events; never calls reservations or subscriptions. | payments, gateway events (idempotency keys) |
 | Money | `refund-log` | Manual refund log. | refund entries |
-| Money | `subscriptions` | Company subscription and plan. Payment lifts a non-payment suspension. One current subscription per company. | subscriptions, plans |
+| Money | `subscriptions` | Company subscription, plan and billing. A trial (14 days by default, set by the platform team) starts when the Owner accepts the invite; a platform admin records each payment (no gateway yet), which adds months of paid time and an invoice. When the trial and the paid time are over, a sweep (every 10 minutes) suspends the company for non-payment; a payment or a longer trial lifts it. One current subscription per company. | subscriptions, subscription invoices, plans |
 | Engagement | `directory` | Central directory search (location, price range, rating, property type, featured placement). Hides suspended companies. | none (read model may come later) |
 | Engagement | `announcements` | Platform announcements to company staff (feature, maintenance, policy, reminder, urgent; audience by role). Raises `announcement.published` when one starts and `announcement.withdrawn` when it ends or is archived; never sends email or WhatsApp. Contract: [announcements-api-contract.md](announcements-api-contract.md). | announcements |
 | Engagement | `messaging` | Email and WhatsApp Business messages. Called by other modules or reacts to events. | message log |
@@ -120,7 +120,7 @@ flowchart TB
 | Engagement | `reviews` | Guest reviews and ratings. | reviews |
 | Engagement | `contact` | Central-site contact form (`POST /v1/contact`, rate-limited per IP and email); the platform team reads and marks messages handled in the admin console. | contact messages |
 | Operations | `audit` | One audit service: who changed what and when for rates, reservations, payments, refunds, blocks and staff accounts. Kept 1 year. Owner-only view. | audit entries |
-| Operations | `platform-admin` | Open (onboarding: company + first property + plan + invited Owner, in one transaction), Accounts (`/v1/admin/companies`: list, summary, detail; suspend and reactivate; `/v1/admin/enforcement`), contact messages; platform exchange rate; build a company website on request. Must not read bookings or guests. | none |
+| Operations | `platform-admin` | Open (onboarding: company + first property + plan + invited Owner, in one transaction), Accounts (`/v1/admin/companies`: list, summary, detail; suspend and reactivate; record a subscription payment, change the trial; `/v1/admin/enforcement`), contact messages; platform exchange rate; build a company website on request. Must not read bookings or guests. | none |
 | Operations | `reports` | Reports. The list per plan is open. | none |
 
 ## Shared code (`src/common`, created when first code lands)

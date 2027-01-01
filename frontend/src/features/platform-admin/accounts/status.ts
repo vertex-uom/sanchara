@@ -13,10 +13,12 @@ export const COMPANY_STATUS_META: Record<CompanyAccountStatus, { label: string; 
 };
 
 export const SUBSCRIPTION_STATE_META: Record<SubscriptionState, { label: string; tone: Tone }> = {
+  "not-started": { label: "Not started", tone: "neutral" },
+  trial: { label: "Trial", tone: "info" },
   paid: { label: "Paid", tone: "success" },
-  suspended: { label: "Unpaid", tone: "danger" },
-  closed: { label: "Closed", tone: "neutral" },
-  none: { label: "Not started", tone: "neutral" },
+  ended: { label: "Unpaid", tone: "danger" },
+  "no-end-date": { label: "No end date", tone: "neutral" },
+  none: { label: "No plan", tone: "neutral" },
 };
 
 export const ENFORCEMENT_KIND_META: Record<EnforcementKind, { label: string; tone: Tone }> = {

@@ -9,6 +9,7 @@ import { AdminButton } from "../components/ui";
 import { ICON_STROKE } from "../sidebar-modes";
 import type { CompanyAccountDetail } from "../types";
 import { reactivateCompany, suspendCompany, type CompanyActionResult } from "./company-actions";
+import { SUBSCRIPTION_STATE_META } from "./status";
 
 // Suspend and Reactivate, the two enforcement actions the platform supports
 // for a company. Each needs a reason (category plus note), shows what the
@@ -120,7 +121,8 @@ export function ReactivateDialog({ company }: { company: CompanyAccountDetail })
   );
 }
 
-function Footer({ icon, variant, pending, onConfirm, label }: { icon: LucideIcon; variant: "danger" | "primary"; pending: boolean; onConfirm: () => void; label: string }) {
+// Cancel and the confirming button; shared with the billing dialogs.
+export function Footer({ icon, variant, pending, onConfirm, label }: { icon: LucideIcon; variant: "danger" | "primary"; pending: boolean; onConfirm: () => void; label: string }) {
   return (
     <>
       <CancelButton />
@@ -138,7 +140,7 @@ function Footer({ icon, variant, pending, onConfirm, label }: { icon: LucideIcon
   );
 }
 
-function Refusal({ message }: { message: string | null }) {
+export function Refusal({ message }: { message: string | null }) {
   return message ? (
     <p role="alert" className="rounded-[10px] bg-admin-danger-soft px-3 py-2.5 text-[12.5px] text-admin-danger">
       {message}
@@ -169,7 +171,7 @@ function ImpactPreview({ company, tone, consequences }: { company: CompanyAccoun
             {count} {label}
           </span>
         ))}{" "}
-        · subscription {company.subscription.state === "paid" ? "paid" : company.subscription.state.replace("-", " ")}
+        · subscription {SUBSCRIPTION_STATE_META[company.subscription.state].label.toLowerCase()}
       </p>
       <ul className="mt-1.5 list-disc space-y-0.5 pl-4 leading-snug text-admin-body">
         {consequences.map((line) => (

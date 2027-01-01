@@ -3,7 +3,7 @@ import { cache } from "react";
 import { ApiError } from "@/lib/api-client/server";
 import { adminFetch } from "@/lib/auth/admin";
 import { colomboDateKey, formatDateOnly } from "@/lib/format/dates";
-import type { AccountKpi, CompanyAccount, CompanyAccountDetail, CompanyAccountStatus, CompanyFilters, EnforcementEntry, Paged } from "../types";
+import type { AccountKpi, CompanyAccount, CompanyAccountDetail, CompanyAccountStatus, CompanyBilling, CompanyFilters, EnforcementEntry, Paged, SubscriptionState } from "../types";
 
 // Accounts & Enforcement from the API (/v1/admin/companies, /v1/admin/enforcement).
 
@@ -26,6 +26,7 @@ type ApiCompanyDetail = ApiCompanyRow & {
   registrationNo: string | null;
   owner: { name: string; email: string; phone: string | null; status: string } | null;
   subscription: { status: string; planName: string; startedAt: string } | null;
+  billing: (CompanyBilling & { state: Exclude<SubscriptionState, "none"> }) | null;
   properties: { id: string; name: string; city: string; status: string }[];
   staff: { owners: number; managers: number; frontDesk: number };
   siteHosts: string[];
@@ -73,13 +74,19 @@ function toAccount(row: ApiCompanyRow): CompanyAccount {
   };
 }
 
-function subscriptionOf(company: ApiCompanyDetail): CompanyAccountDetail["subscription"] {
-  const plan = company.subscription?.planName ?? company.plan?.name;
-  if (!company.subscription) return { state: "none", detail: "No plan chosen yet" };
-  if (company.status === "pending-setup") return { state: "none", detail: `${plan} plan selected · starts when the Owner completes setup` };
-  if (company.status === "suspended-non-payment") return { state: "suspended", detail: `${plan} · renewal not paid` };
-  if (company.subscription.status === "active") return { state: "paid", detail: `${plan} · active since ${formatDateOnly(colomboDateKey(new Date(company.subscription.startedAt)))}` };
-  return { state: "none", detail: `${plan} · ${company.subscription.status}` };
+// The chip and the line under the plan name.
+function subscriptionOf({ billing }: ApiCompanyDetail): CompanyAccountDetail["subscription"] {
+  if (!billing) return { state: "none", detail: "No plan chosen yet" };
+  const { state, trialDays, trialEndsOn, paidUntil } = billing;
+  const day = (date: string | null) => (date ? formatDateOnly(date) : "");
+  const details: Record<typeof state, string> = {
+    "not-started": trialDays > 0 ? `${trialDays}-day trial starts when the Owner accepts the invite` : "No trial · locked until the first payment is recorded",
+    trial: `On trial until ${day(trialEndsOn)}`,
+    paid: `Paid until ${day(paidUntil)}`,
+    ended: paidUntil ? `Paid time ended on ${day(paidUntil)}` : trialDays > 0 ? `Trial ended on ${day(trialEndsOn)}` : "No trial · nothing paid yet",
+    "no-end-date": "No trial or payment on record · access has no end date",
+  };
+  return { state, detail: details[state] };
 }
 
 export async function listCompanies(filters: CompanyFilters): Promise<Paged<CompanyAccount>> {
@@ -120,6 +127,7 @@ export async function getCompany(id: string): Promise<CompanyAccountDetail | nul
     contact: company.owner ? [company.owner.email, company.owner.phone].filter(Boolean).join(" · ") : "—",
     siteHosts: company.siteHosts,
     subscription: subscriptionOf(company),
+    billing: company.billing,
     properties: company.properties.map((property) => property.name),
     staff: company.staff,
     websiteRequestId: company.websiteRequestId,

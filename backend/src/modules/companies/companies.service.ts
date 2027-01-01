@@ -28,6 +28,8 @@ export function toCompanyProfile(company: Company): CompanyProfile {
 
 // Companies (tenants) and their status state machine:
 // PENDING_SETUP → ACTIVE (Owner accepts) ⇄ SUSPENDED_BY_ADMIN / SUSPENDED_NON_PAYMENT.
+// An admin moves a company in and out of SUSPENDED_BY_ADMIN; billing (trial or
+// paid time over, then a payment) moves it in and out of SUSPENDED_NON_PAYMENT.
 @Injectable()
 export class CompaniesService {
   constructor(private readonly repository: CompaniesRepository) {}
@@ -69,12 +71,24 @@ export class CompaniesService {
   }
 
   // A platform admin lifts their suspension. A non-payment suspension is lifted
-  // only by paying (not by hand).
+  // by billing (a payment or a longer trial), not here.
   async reactivate(company: Company, change: { reason: string; changedById: string }, db?: Db) {
     if (company.status !== 'SUSPENDED_BY_ADMIN') throw invalidTransition('Only a company suspended by an admin can be reactivated here.');
     const moved = await this.repository.transition(company.id, 'SUSPENDED_BY_ADMIN', 'ACTIVE', change, db);
     if (!moved) throw changedMeanwhile();
     return moved;
+  }
+
+  // The trial or the paid time ran out. Null when the company isn't active
+  // (nothing changes). Only the subscriptions module calls this.
+  suspendForNonPayment(companyId: string, reason: string, db?: Db) {
+    return this.repository.transition(companyId, 'ACTIVE', 'SUSPENDED_NON_PAYMENT', { reason }, db);
+  }
+
+  // The company has access again (a payment, or a longer trial). Null when it
+  // wasn't suspended for non-payment. Only the subscriptions module calls this.
+  liftNonPaymentSuspension(companyId: string, change: { reason: string; changedById?: string }, db?: Db) {
+    return this.repository.transition(companyId, 'SUSPENDED_NON_PAYMENT', 'ACTIVE', change, db);
   }
 }
 

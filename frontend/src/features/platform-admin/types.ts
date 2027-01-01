@@ -73,7 +73,13 @@ export type CompanyDraft = {
   // districtId is the <select> value (a number as text) until it is sent.
   property: { name: string; typeCode: string; line1: string; line2: string; city: string; districtId: string; postalCode: string };
   owner: { fullName: string; email: string; phone: string };
+  access: CompanyAccessDraft;
 };
+
+// The access a new company starts with: a free trial from the day the Owner
+// accepts the invite, no trial (locked until the first payment), or months
+// the Owner has already paid for. Numbers are input text until sent.
+export type CompanyAccessDraft = { kind: "trial" | "none" | "paid"; trialDays: string; paidMonths: string; paymentNote: string };
 
 // What the create-company form can offer (GET /v1/admin/onboarding/options).
 export type OnboardingPlan = { code: string; name: string; monthlyPrice: Money };
@@ -104,6 +110,8 @@ export type CreatedCompany = {
   };
   property: { id: string; name: string; slug: string; type: { code: string; name: string } };
   owner: { id: string; fullName: string; email: string; phone: string | null; status: "invited" };
+  // paidUntil ("2027-12-31") is set when the company was created as already paid.
+  billing: { trialDays: number; paidUntil: string | null };
   invite: OwnerInvite | null;
 };
 
@@ -140,13 +148,43 @@ export type Paged<T> = { items: T[]; total: number; page: number; pageSize: numb
 // Accounts & Enforcement
 
 // The company status machine: suspensions are either by an administrator or
-// automatic for non-payment. A failed renewal blocks access the same day (no
-// grace period); payment within one year restores it. After a year unpaid the
-// company is "closed" and its data deleted. "pending" = created by the platform
+// automatic for non-payment. When the trial and the paid time are over, access
+// is blocked (no grace period) until a payment is recorded. After a year unpaid
+// the company is "closed" and its data deleted (not built yet). "pending" = created by the platform
 // team; the Owner has not finished setup (or not signed in yet).
 export type CompanyAccountStatus = "active" | "pending" | "suspended-admin" | "suspended-nonpayment" | "closed";
 
-export type SubscriptionState = "paid" | "suspended" | "closed" | "none";
+// "not-started": the Owner hasn't accepted the invite, so the trial hasn't
+// begun. "ended": the trial or the paid time is over. "no-end-date": neither a
+// trial nor a payment on record (companies from before billing). "none": no plan.
+export type SubscriptionState = "not-started" | "trial" | "paid" | "ended" | "no-end-date" | "none";
+
+// A payment the platform team recorded (an invoice). Dates are Sri Lanka calendar days.
+export type RecordedPayment = {
+  id: string;
+  // "INV-000042".
+  number: string;
+  periodStart: string;
+  periodEnd: string;
+  months: number;
+  amount: Money;
+  note: string | null;
+  // Null when the admin who recorded it was removed.
+  recordedBy: string | null;
+  paidAt: string;
+};
+
+export type CompanyBilling = {
+  trialDays: number;
+  // "2027-01-14"; null when not set.
+  trialEndsOn: string | null;
+  paidUntil: string | null;
+  // The last day with access; null = no end date.
+  accessEndsOn: string | null;
+  monthlyPrice: Money;
+  // Newest first.
+  invoices: RecordedPayment[];
+};
 
 export type CompanyPlan = "Starter" | "Standard" | "Pro";
 
@@ -170,6 +208,8 @@ export type CompanyAccountDetail = CompanyAccount & {
   // Hosts the API has registered for the company (subdomain and custom domains).
   siteHosts: string[];
   subscription: { state: SubscriptionState; detail: string };
+  // Trial, paid time and recorded payments; null without a subscription.
+  billing: CompanyBilling | null;
   properties: string[];
   staff: { owners: number; managers: number; frontDesk: number };
   // Open website-build request, if any.

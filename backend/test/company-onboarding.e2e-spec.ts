@@ -205,8 +205,13 @@ describe('Company onboarding (e2e)', () => {
       [null, 'PENDING_SETUP'],
       ['PENDING_SETUP', 'ACTIVE'],
     ]);
-    // No billing yet: the subscription starts with the company.
-    expect(await prisma.subscription.findFirst({ where: { companyId: body.company.id, endedAt: null } })).toMatchObject({ status: 'ACTIVE' });
+    // The trial starts now; the subscription activates on the first payment
+    // (see subscription-billing.e2e-spec.ts).
+    expect(await prisma.subscription.findFirst({ where: { companyId: body.company.id, endedAt: null } })).toMatchObject({
+      status: 'PENDING',
+      trialDays: 14,
+      trialEndsOn: expect.any(Date),
+    });
   });
 
   it('gives the second property with the same name the next free slug', async () => {

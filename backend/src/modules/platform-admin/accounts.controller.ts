@@ -1,11 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { CurrentAdmin } from '../../common/decorators/current-admin.decorator.js';
 import type { AdminProfile } from '../auth/admins/admins.service.js';
 import { AdminOnly } from '../auth/guards/admin.guard.js';
 import { AccountsService } from './accounts.service.js';
-import { CompanyStatusChangeDto, ListCompaniesQueryDto, PageQueryDto } from './dto/accounts.dto.js';
+import { ChangeTrialDto, CompanyStatusChangeDto, ListCompaniesQueryDto, PageQueryDto, RecordPaymentDto } from './dto/accounts.dto.js';
 
-// Platform Admin: Accounts & Enforcement. Admins only.
+// Platform Admin: Accounts & Enforcement, and subscription billing. Admins only.
 @Controller('admin')
 @AdminOnly()
 export class AccountsController {
@@ -44,6 +44,18 @@ export class AccountsController {
   @HttpCode(HttpStatus.OK)
   async reactivate(@CurrentAdmin() admin: AdminProfile, @Param('companyId', ParseUUIDPipe) companyId: string, @Body() body: CompanyStatusChangeDto) {
     return { company: await this.accounts.reactivate(admin, companyId, body.reason) };
+  }
+
+  // A payment received for the company's subscription: `months` more paid time.
+  @Post('companies/:companyId/payments')
+  async recordPayment(@CurrentAdmin() admin: AdminProfile, @Param('companyId', ParseUUIDPipe) companyId: string, @Body() body: RecordPaymentDto) {
+    return { company: await this.accounts.recordPayment(admin, companyId, body) };
+  }
+
+  // The trial's length (before the Owner accepts) or its last day (after).
+  @Put('companies/:companyId/trial')
+  async changeTrial(@CurrentAdmin() admin: AdminProfile, @Param('companyId', ParseUUIDPipe) companyId: string, @Body() body: ChangeTrialDto) {
+    return { company: await this.accounts.changeTrial(admin, companyId, body) };
   }
 
   // Suspensions and reactivations across companies, newest first.

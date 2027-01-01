@@ -8,6 +8,7 @@ import { DomainsService, RESERVED_SUBDOMAINS } from '../domains/domains.service.
 import { PropertiesService } from '../properties/properties.service.js';
 import { StaffInvitesService } from '../staff/staff-invites.service.js';
 import { StaffService } from '../staff/staff.service.js';
+import { DEFAULT_TRIAL_DAYS } from '../subscriptions/billing.rules.js';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service.js';
 import type { CreateCompanyDto } from './dto/create-company.dto.js';
 import { OnboardingRepository } from './onboarding.repository.js';
@@ -40,6 +41,14 @@ const emailTaken = () =>
     'owner.email': ['A staff account with this email already exists.'],
   });
 
+// The access the company starts with: already paid (no trial), or a trial of
+// the chosen length (14 days when nothing is chosen; 0 = none).
+function accessChoice({ billing }: CreateCompanyDto): { trialDays: number; paidMonths: number | null } {
+  if (!billing?.paidMonths) return { trialDays: billing?.trialDays ?? DEFAULT_TRIAL_DAYS, paidMonths: null };
+  if (billing.trialDays) throw invalid({ 'billing.trialDays': ['A company that has already paid starts without a trial.'] });
+  return { trialDays: 0, paidMonths: billing.paidMonths };
+}
+
 // The services report their own field names; the request nests them.
 function nested(error: unknown): unknown {
   if (!(error instanceof AppException)) return error;
@@ -50,7 +59,8 @@ function nested(error: unknown): unknown {
 
 // Platform onboarding: the platform team opens a company with its first
 // property, plan and Owner. The Owner gets a single-use invite link (72 h) to
-// set a password; the company stays PENDING_SETUP until they accept it.
+// set a password; the company stays PENDING_SETUP until they accept it, and
+// its trial starts that day (14 days unless the admin chose otherwise).
 @Injectable()
 export class OnboardingService {
   private readonly logger = new Logger(OnboardingService.name);
@@ -92,6 +102,7 @@ export class OnboardingService {
   }
 
   async createCompany(admin: AdminProfile, input: CreateCompanyDto) {
+    const { trialDays, paidMonths } = accessChoice(input);
     const { plan, propertyType, district } = await this.resolveChoices(input);
     if (await this.companies.findBySubdomain(input.company.subdomain)) throw subdomainTaken();
     if (await this.staff.findByEmail(input.owner.email)) throw emailTaken();
@@ -127,7 +138,11 @@ export class OnboardingService {
           },
           tx,
         );
-        const subscription = await this.subscriptions.start(company.id, plan.id, tx);
+        const subscription = await this.subscriptions.start(company.id, plan.id, trialDays, tx);
+        // Already paid: the months start today.
+        const invoice = paidMonths
+          ? await this.subscriptions.recordPayment(company.id, { months: paidMonths, note: input.billing?.paymentNote, recordedById: admin.id }, tx)
+          : null;
         const owner = await this.staff.createInvited(
           { companyId: company.id, fullName: input.owner.fullName, email: input.owner.email, phone: input.owner.phone, role: 'OWNER' },
           tx,
@@ -138,11 +153,11 @@ export class OnboardingService {
             action: 'company.created',
             entity: { type: 'company', id: company.id },
             companyId: company.id,
-            details: { subdomain: company.subdomain, planCode: plan.code, propertyId: property.id, ownerStaffId: owner.id },
+            details: { subdomain: company.subdomain, planCode: plan.code, propertyId: property.id, ownerStaffId: owner.id, trialDays, paidMonths },
           },
           tx,
         );
-        return { company, property, subscription, owner };
+        return { company, property, subscription, owner, invoice };
       })
       .catch((error: unknown) => {
         throw nested(error);
@@ -155,7 +170,7 @@ export class OnboardingService {
       return null;
     });
 
-    const { company, property, subscription, owner } = created;
+    const { company, property, subscription, owner, invoice } = created;
     return {
       company: {
         ...toCompanyProfile(company),
@@ -180,6 +195,8 @@ export class OnboardingService {
         },
       },
       owner: { id: owner.id, fullName: owner.fullName, email: owner.email, phone: owner.phone, status: 'invited' as const },
+      // The trial starts when the Owner accepts; paid time (if any) runs already.
+      billing: { trialDays, paidUntil: invoice?.periodEnd ?? null, invoice },
       // Null only when issuing the link failed; re-issue it with owner-invite.
       invite,
     };

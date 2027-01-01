@@ -7,9 +7,11 @@ import type { CompanyStatus } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AdminProfile } from '../auth/admins/admins.service.js';
 import { CompaniesService, type CompanyStatusName } from '../companies/companies.service.js';
+import { parseDateKey } from '../subscriptions/billing.rules.js';
+import { type BillingView, SubscriptionsService } from '../subscriptions/subscriptions.service.js';
 import { WebsiteAssistanceService } from '../website/website-assistance.service.js';
 import { AccountsRepository, type CompanyDetailRecord, type CompanyRowRecord, type EnforcementRecord } from './accounts.repository.js';
-import type { CompanyStatusFilter } from './dto/accounts.dto.js';
+import type { ChangeTrialDto, CompanyStatusFilter, RecordPaymentDto } from './dto/accounts.dto.js';
 
 export const COMPANY_PAGE_SIZE = 8;
 
@@ -44,6 +46,8 @@ export type CompanyDetail = CompanyRow & {
   registrationNo: string | null;
   owner: { name: string; email: string; phone: string | null; status: string } | null;
   subscription: { status: string; planName: string; startedAt: string } | null;
+  // Trial, paid time and invoices; null without a subscription.
+  billing: BillingView | null;
   properties: { id: string; name: string; city: string; status: string }[];
   staff: { owners: number; managers: number; frontDesk: number };
   siteHosts: string[];
@@ -67,6 +71,7 @@ const STATUS_FILTERS: Record<CompanyStatusFilter, CompanyStatus[] | undefined> =
 };
 
 const notFound = () => new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'That company no longer exists.');
+const invalid = (field: string, message: string) => new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid.', { [field]: [message] });
 
 const seated = (status: string) => status === 'ACTIVE' || status === 'INVITED';
 
@@ -103,14 +108,16 @@ function toEntry(change: EnforcementRecord): EnforcementEntry {
   };
 }
 
-// Platform Admin: companies and their enforcement (suspend / reactivate).
-// Never reads bookings, guests, enquiries or payments.
+// Platform Admin: companies, their enforcement (suspend / reactivate) and
+// their subscription billing (trial, payments the platform team received).
+// Never reads bookings, guests, enquiries or guest payments.
 @Injectable()
 export class AccountsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: AccountsRepository,
     private readonly companies: CompaniesService,
+    private readonly subscriptions: SubscriptionsService,
     private readonly websiteRequests: WebsiteAssistanceService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
@@ -161,7 +168,7 @@ export class AccountsService {
   async detail(id: string): Promise<CompanyDetail> {
     const company = await this.repository.findCompany(id);
     if (!company) throw notFound();
-    const { rows } = await this.repository.enforcement(0, 50, id);
+    const [{ rows }, billing] = await Promise.all([this.repository.enforcement(0, 50, id), this.subscriptions.billing(id, company.status === 'PENDING_SETUP')]);
     const owner = company.staff.find((member) => member.role === 'OWNER');
     const subscription = company.subscriptions[0];
     const count = (role: string) => company.staff.filter((member) => member.role === role && seated(member.status)).length;
@@ -171,6 +178,7 @@ export class AccountsService {
       registrationNo: company.registrationNo,
       owner: owner ? { name: owner.fullName, email: owner.email, phone: owner.phone, status: toApiName(owner.status) } : null,
       subscription: subscription ? { status: toApiName(subscription.status), planName: subscription.plan.name, startedAt: subscription.startedAt.toISOString() } : null,
+      billing,
       properties: company.properties.map((property) => ({ id: property.id, name: property.name, city: property.city, status: toApiName(property.status) })),
       staff: { owners: count('OWNER'), managers: count('MANAGER'), frontDesk: count('FRONT_DESK') },
       siteHosts: [`${company.subdomain}.${this.config.platformDomain}`],
@@ -192,6 +200,50 @@ export class AccountsService {
 
   async reactivate(admin: AdminProfile, id: string, reason: string): Promise<CompanyDetail> {
     await this.changeStatus(admin, id, reason, 'company.reactivated');
+    return this.detail(id);
+  }
+
+  // A payment the platform team received: adds the months to the company's
+  // paid time and lifts a non-payment suspension.
+  async recordPayment(admin: AdminProfile, id: string, { months, note }: RecordPaymentDto): Promise<CompanyDetail> {
+    if (!(await this.companies.findById(id))) throw notFound();
+    await this.prisma.$transaction(async (tx) => {
+      const invoice = await this.subscriptions.recordPayment(id, { months, note, recordedById: admin.id }, tx);
+      await this.audit.record(
+        {
+          actor: { type: 'PLATFORM_ADMIN', id: admin.id },
+          action: 'subscription.payment_recorded',
+          entity: { type: 'company', id },
+          companyId: id,
+          details: { invoice: invoice.number, months, ...invoice.amount, periodStart: invoice.periodStart, periodEnd: invoice.periodEnd },
+        },
+        tx,
+      );
+    });
+    return this.detail(id);
+  }
+
+  // The trial's length while the Owner hasn't accepted the invite (it starts
+  // when they do); its last day afterwards.
+  async changeTrial(admin: AdminProfile, id: string, { days, endsOn }: ChangeTrialDto): Promise<CompanyDetail> {
+    const company = await this.companies.findById(id);
+    if (!company) throw notFound();
+    let change: { days: number } | { endsOn: Date };
+    if (company.status === 'PENDING_SETUP') {
+      if (days === undefined) throw invalid('days', 'Enter the trial length in days.');
+      change = { days };
+    } else {
+      const lastDay = endsOn ? parseDateKey(endsOn) : null;
+      if (!lastDay) throw invalid('endsOn', 'Choose the last day of the trial.');
+      change = { endsOn: lastDay };
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await this.subscriptions.changeTrial(id, change, admin.id, tx);
+      await this.audit.record(
+        { actor: { type: 'PLATFORM_ADMIN', id: admin.id }, action: 'subscription.trial_changed', entity: { type: 'company', id }, companyId: id, details: changed },
+        tx,
+      );
+    });
     return this.detail(id);
   }
 

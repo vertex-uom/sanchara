@@ -107,6 +107,7 @@ model Company {
   statusChanges             CompanyStatusChange[]
   properties                Property[]
   subscriptions             Subscription[]
+  subscriptionInvoices      SubscriptionInvoice[]
   websiteAssistanceRequests WebsiteAssistanceRequest[]
   notifications             Notification[]
 
@@ -294,6 +295,7 @@ model PlatformAdmin {
   websiteRequestsAssigned WebsiteAssistanceRequest[]
   websiteRequestNotes     WebsiteAssistanceNote[]
   contactMessagesHandled  ContactMessage[]
+  invoicesRecorded        SubscriptionInvoice[]
 
   @@map("platform_admins")
 }
@@ -428,12 +430,15 @@ model Property {
   @@map("properties")
 }
 
-// --- Subscriptions: which plan a company is on. Billing rules are open;
-// this records the choice and its lifecycle only. ---
+// --- Subscriptions: which plan a company is on, its free trial and the time
+// it has paid for. A platform admin records payments (no gateway yet). A
+// company has access until the later of trial_ends_on and paid_until; with
+// neither set it has no end date (companies from before billing). ---
 
 enum SubscriptionStatus {
-  // Chosen at creation; no payment yet.
+  // No payment yet (the trial, if any, may be running).
   PENDING
+  // At least one payment recorded.
   ACTIVE
   CANCELLED
 
@@ -441,23 +446,63 @@ enum SubscriptionStatus {
 }
 
 model Subscription {
-  id        String             @id @default(uuid(7)) @db.Uuid
-  companyId String             @map("company_id") @db.Uuid
-  planId    Int                @map("plan_id") @db.SmallInt
-  status    SubscriptionStatus @default(PENDING)
-  startedAt DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
+  id          String             @id @default(uuid(7)) @db.Uuid
+  companyId   String             @map("company_id") @db.Uuid
+  planId      Int                @map("plan_id") @db.SmallInt
+  status      SubscriptionStatus @default(PENDING)
+  // Free trial in days, chosen when the company is created; 0 = no trial.
+  // The trial starts the day the Owner accepts the invite.
+  trialDays   Int                @default(14) @map("trial_days") @db.SmallInt
+  // Last day of the trial (Sri Lanka date); null until it starts. With no
+  // trial it is the day before the Owner accepted.
+  trialEndsOn DateTime?          @map("trial_ends_on") @db.Date
+  // Last day paid for (Sri Lanka date); null until the first payment.
+  paidUntil   DateTime?          @map("paid_until") @db.Date
+  startedAt   DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
   // Set when the subscription is replaced or cancelled; null = current.
-  endedAt   DateTime?          @map("ended_at") @db.Timestamptz(3)
-  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  endedAt     DateTime?          @map("ended_at") @db.Timestamptz(3)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  company  Company               @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan     Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  invoices SubscriptionInvoice[]
 
   // Plus a partial unique index in the migration: one current subscription per company.
   @@index([companyId])
   @@index([planId])
   @@map("subscriptions")
+}
+
+// One recorded payment: the days it pays for and the amount (the plan's
+// monthly price × months, at the time). Append-only.
+model SubscriptionInvoice {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  // Running number, shown as "INV-000042".
+  sequence       Int      @unique @default(autoincrement())
+  companyId      String   @map("company_id") @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  // First and last day paid for (Sri Lanka dates).
+  periodStart    DateTime @map("period_start") @db.Date
+  periodEnd      DateTime @map("period_end") @db.Date
+  months         Int      @db.SmallInt
+  amountMinor    Int      @map("amount_minor")
+  // ISO 4217, e.g. LKR.
+  currency       String   @db.Char(3)
+  // How it was paid, e.g. a bank reference.
+  note           String?  @db.VarChar(200)
+  // The admin who recorded the payment.
+  recordedById   String?  @map("recorded_by_id") @db.Uuid
+  paidAt         DateTime @default(now()) @map("paid_at") @db.Timestamptz(3)
+
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  subscription Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  recordedBy   PlatformAdmin? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, paidAt])
+  @@index([subscriptionId])
+  @@index([recordedById])
+  @@map("subscription_invoices")
 }
 
 // --- Audit log: who changed what, when. Append-only. No foreign keys on

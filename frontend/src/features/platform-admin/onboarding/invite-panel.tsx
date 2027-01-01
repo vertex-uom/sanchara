@@ -2,11 +2,18 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { ArrowLeft, CheckCircle2, ClipboardCopy, Download, Info, Loader2, Mail, Plus, TriangleAlert } from "lucide-react";
+import { formatDateOnly } from "@/lib/format/dates";
 import { AdminButton, AdminButtonLink } from "../components/ui";
 import { ICON_STROKE } from "../sidebar-modes";
 import type { CreatedCompany, OwnerInvite } from "../types";
 import { reissueOwnerInvite } from "./actions";
 import { onboardingHref } from "./search-params";
+
+// What the company starts with, as chosen in the wizard.
+function accessNote({ trialDays, paidUntil }: CreatedCompany["billing"]) {
+  if (paidUntil) return `Paid until ${formatDateOnly(paidUntil)}.`;
+  return trialDays > 0 ? `The ${trialDays}-day free trial starts that day.` : "There is no trial: the company stays locked until a payment is recorded.";
+}
 
 const formatExpiry = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo" }).format(new Date(iso));
@@ -65,7 +72,7 @@ export function InvitePanel({ created, onCreateAnother }: { created: CreatedComp
             {company.name} is ready
           </h2>
           <p className="mt-1 text-[12.5px] text-admin-muted-text">
-            Pending setup until {owner.fullName} opens the invite link and sets a password.
+            Pending setup until {owner.fullName} opens the invite link and sets a password. {accessNote(created.billing)}
             {invite ? ` The link works once, until ${formatExpiry(invite.expiresAt)}.` : emailedUntil ? ` The emailed link works once, until ${formatExpiry(emailedUntil)}.` : null}
           </p>
         </div>
