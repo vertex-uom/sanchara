@@ -296,6 +296,7 @@ model PlatformAdmin {
   websiteRequestNotes     WebsiteAssistanceNote[]
   contactMessagesHandled  ContactMessage[]
   invoicesRecorded        SubscriptionInvoice[]
+  notificationReceipts    AdminNotificationReceipt[]
 
   @@map("platform_admins")
 }
@@ -660,6 +661,45 @@ model NotificationReceipt {
   @@id([notificationId, staffId])
   @@index([staffId])
   @@map("notification_receipts")
+}
+
+// --- Admin notifications ---------------------------------------------------
+// System (in-app) notifications for the platform team (the admin console
+// bell). Never email or WhatsApp. One row per event, shown to every admin; an
+// admin's read state is a receipt, created when they read it. A row is written
+// in the transaction of the change it reports.
+
+model AdminNotification {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  // What happened, e.g. "company.setup_completed" (admin-notifications.rules.ts).
+  kind        String               @db.VarChar(40)
+  severity    NotificationSeverity
+  // Plain text; clients render it as text, never as HTML.
+  title       String               @db.VarChar(80)
+  message     String               @db.VarChar(400)
+  // Optional link into the admin console, e.g. "View company" → "/accounts/<id>".
+  actionLabel String?              @map("action_label") @db.VarChar(40)
+  actionHref  String?              @map("action_href") @db.VarChar(300)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  receipts AdminNotificationReceipt[]
+
+  @@index([createdAt])
+  @@map("admin_notifications")
+}
+
+// An admin read a notification.
+model AdminNotificationReceipt {
+  notificationId String   @map("notification_id") @db.Uuid
+  adminId        String   @map("admin_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(3)
+
+  notification AdminNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  admin        PlatformAdmin     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, adminId])
+  @@index([adminId])
+  @@map("admin_notification_receipts")
 }
 
 // --- Website assistance ----------------------------------------------------

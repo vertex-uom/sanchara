@@ -1,8 +1,8 @@
 import { Search } from "lucide-react";
-import { DashboardNotifications } from "@/components/notifications/dashboard-notifications";
 import type { AdminUser } from "@/lib/auth/admin";
 import { AdminDrawerButton } from "./admin-sidebar-frame";
 import { AdminUserMenu } from "./admin-user-menu";
+import { AdminNotifications } from "./notifications/admin-notifications";
 import { ProvinceFilterMenu } from "./province-filter-menu";
 import { QuickActionsMenu } from "./quick-actions-menu";
 import { listProvinces, provinceLabel, readProvinceFilter } from "./server/province-filter";
@@ -45,7 +45,7 @@ export function AdminHeader({ user }: { user: AdminUser }) {
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-3 md:gap-5">
         <QuickActionsMenu />
-        <DashboardNotifications variant="admin" />
+        <AdminNotifications />
         <AdminUserMenu fullName={user.fullName} roleLabel={user.roleLabel} />
       </div>
     </header>

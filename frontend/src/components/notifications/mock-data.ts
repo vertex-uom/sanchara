@@ -1,71 +1,11 @@
 import { MINUTE_MS } from "@/lib/format/dates";
-import type { NotificationItemData, NotificationVariant } from "./types";
-
-// Mock notifications for a dashboard. Remove once the notifications API exists.
-export function createMockNotifications(variant: Exclude<NotificationVariant, "backoffice">, now = Date.now()) {
-  return variant === "admin" ? createAdminMockNotifications(now) : createTravellerMockNotifications(now);
-}
+import type { NotificationItemData } from "./types";
 
 const minutesAgo = (now: number, minutes: number) => new Date(now - minutes * MINUTE_MS).toISOString();
 
-// Platform Admin events: onboarding, billing and platform health.
-function createAdminMockNotifications(now: number): NotificationItemData[] {
-  const ago = (minutes: number) => minutesAgo(now, minutes);
-
-  return [
-    {
-      id: "ntf-admin-subscription-1",
-      type: "subscription",
-      severity: "critical",
-      dashboard: "admin",
-      title: "Subscription payment failed",
-      message: "Lagoon Villas, 2nd failed attempt",
-      createdAt: ago(8),
-      read: false,
-      actionLabel: "Open finance",
-      href: "/finance",
-    },
-    {
-      id: "ntf-admin-company-1",
-      type: "company",
-      severity: "success",
-      dashboard: "admin",
-      title: "Company onboarded",
-      message: "Owner accepted the invite for Hill Top Stays",
-      createdAt: ago(35),
-      read: false,
-      actionLabel: "View onboarding",
-      href: "/onboarding",
-    },
-    {
-      id: "ntf-admin-website-1",
-      type: "website",
-      severity: "warning",
-      dashboard: "admin",
-      title: "Website domain not verified",
-      message: "DNS records for coralbay.lk are still missing",
-      createdAt: ago(2 * 60),
-      read: true,
-      actionLabel: "View accounts",
-      href: "/accounts",
-    },
-    {
-      id: "ntf-admin-system-1",
-      type: "system",
-      severity: "info",
-      dashboard: "admin",
-      title: "Scheduled maintenance",
-      message: "Database upgrade on Sunday, 02:00-03:00",
-      createdAt: ago(26 * 60),
-      read: true,
-      actionLabel: "View audit log",
-      href: "/audit-logs",
-    },
-  ];
-}
-
-// Traveller events: their bookings, holds and reviews.
-function createTravellerMockNotifications(now: number): NotificationItemData[] {
+// Mock notifications for the traveller dashboard (their bookings, holds and
+// reviews). Remove once its notifications API exists.
+export function createMockNotifications(now = Date.now()): NotificationItemData[] {
   const ago = (minutes: number) => minutesAgo(now, minutes);
 
   return [

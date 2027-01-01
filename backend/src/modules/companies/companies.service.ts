@@ -1,7 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppException } from '../../common/errors/app-exception.js';
 import { isUniqueViolation, type Db } from '../../common/prisma/db.js';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Company } from '../../generated/prisma/client.js';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service.js';
 import { CompaniesRepository, type NewCompany } from './companies.repository.js';
 
 export type CompanyStatusName = 'pending-setup' | 'active' | 'suspended-non-payment' | 'suspended-by-admin';
@@ -30,9 +32,15 @@ export function toCompanyProfile(company: Company): CompanyProfile {
 // PENDING_SETUP → ACTIVE (Owner accepts) ⇄ SUSPENDED_BY_ADMIN / SUSPENDED_NON_PAYMENT.
 // An admin moves a company in and out of SUSPENDED_BY_ADMIN; billing (trial or
 // paid time over, then a payment) moves it in and out of SUSPENDED_NON_PAYMENT.
+// The two moves no admin makes (setup completed, locked for non-payment) ring
+// the admin console's bell, in the same transaction as the move.
 @Injectable()
 export class CompaniesService {
-  constructor(private readonly repository: CompaniesRepository) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly repository: CompaniesRepository,
+    private readonly adminNotifications: AdminNotificationsService,
+  ) {}
 
   findById(id: string) {
     return this.repository.findById(id);
@@ -58,7 +66,11 @@ export class CompaniesService {
   // Null when the company wasn't waiting for setup (nothing changes). Pass `db`
   // to join a caller's transaction.
   completeSetup(companyId: string, db?: Db) {
-    return this.repository.transition(companyId, 'PENDING_SETUP', 'ACTIVE', { reason: 'Owner accepted the invite.' }, db);
+    return this.within(db, async (tx) => {
+      const company = await this.repository.transition(companyId, 'PENDING_SETUP', 'ACTIVE', { reason: 'Owner accepted the invite.' }, tx);
+      if (company) await this.adminNotifications.companyOnboarded(company, tx);
+      return company;
+    });
   }
 
   // A platform admin suspends an active company. Its staff are refused until
@@ -82,13 +94,22 @@ export class CompaniesService {
   // The trial or the paid time ran out. Null when the company isn't active
   // (nothing changes). Only the subscriptions module calls this.
   suspendForNonPayment(companyId: string, reason: string, db?: Db) {
-    return this.repository.transition(companyId, 'ACTIVE', 'SUSPENDED_NON_PAYMENT', { reason }, db);
+    return this.within(db, async (tx) => {
+      const company = await this.repository.transition(companyId, 'ACTIVE', 'SUSPENDED_NON_PAYMENT', { reason }, tx);
+      if (company) await this.adminNotifications.companyLockedForNonPayment(company, reason, tx);
+      return company;
+    });
   }
 
   // The company has access again (a payment, or a longer trial). Null when it
   // wasn't suspended for non-payment. Only the subscriptions module calls this.
   liftNonPaymentSuspension(companyId: string, change: { reason: string; changedById?: string }, db?: Db) {
     return this.repository.transition(companyId, 'SUSPENDED_NON_PAYMENT', 'ACTIVE', change, db);
+  }
+
+  // Runs `work` in the caller's transaction, or in a new one.
+  private within<T>(db: Db | undefined, work: (tx: Db) => Promise<T>): Promise<T> {
+    return db ? work(db) : this.prisma.$transaction(work);
   }
 }
 

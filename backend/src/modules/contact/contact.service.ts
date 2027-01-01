@@ -4,9 +4,10 @@ import { AppException } from '../../common/errors/app-exception.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { fromApiName, toApiName } from '../../common/validation/api-names.js';
 import type { ContactSubject, Prisma } from '../../generated/prisma/client.js';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service.js';
 import type { AdminProfile } from '../auth/admins/admins.service.js';
 import { RateLimitService } from '../auth/services/rate-limit.service.js';
-import { CONTACT_LIMITS, CONTACT_PAGE_SIZE, type ContactSubjectName } from './contact.policy.js';
+import { CONTACT_LIMITS, CONTACT_PAGE_SIZE, CONTACT_SUBJECT_LABELS, type ContactSubjectName } from './contact.policy.js';
 import type { ContactMessageDto } from './dto/contact.dto.js';
 
 export type ContactMessageView = {
@@ -48,18 +49,23 @@ function toView(message: Prisma.ContactMessageGetPayload<{ select: typeof SELECT
 
 // Messages from the central site's contact form, read by the platform team.
 // Rate-limited per IP and per email; nothing else is stored about the sender.
+// A new message rings the admin console's bell.
 @Injectable()
 export class ContactService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly limits: RateLimitService,
+    private readonly adminNotifications: AdminNotificationsService,
   ) {}
 
   async send(input: ContactMessageDto, ip: string): Promise<void> {
     await this.limits.consume(`contact:ip:${ip}`, CONTACT_LIMITS.perIp);
     await this.limits.consume(`contact:email:${sha256(input.email)}`, CONTACT_LIMITS.perEmail);
-    await this.prisma.contactMessage.create({
-      data: { name: input.name, email: input.email, subject: fromApiName<ContactSubject>(input.subject), message: input.message },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.contactMessage.create({
+        data: { name: input.name, email: input.email, subject: fromApiName<ContactSubject>(input.subject), message: input.message },
+      });
+      await this.adminNotifications.contactMessageReceived({ name: input.name, subject: CONTACT_SUBJECT_LABELS[input.subject] }, tx);
     });
   }
 

@@ -4,6 +4,7 @@ import { isUniqueViolation } from '../../common/prisma/db.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { fromApiName, toApiName } from '../../common/validation/api-names.js';
 import type { AuditEntry, WebsiteAssistanceStatus } from '../../generated/prisma/client.js';
+import { AdminNotificationsService } from '../admin-notifications/admin-notifications.service.js';
 import { AuditService, type AuditActor } from '../audit/audit.service.js';
 import type { AdminProfile } from '../auth/admins/admins.service.js';
 import { ROLE_NAMES, type SignedInStaff, type StaffRoleName } from '../staff/staff.service.js';
@@ -187,6 +188,7 @@ export class WebsiteAssistanceService {
     private readonly prisma: PrismaService,
     private readonly repository: WebsiteAssistanceRepository,
     private readonly audit: AuditService,
+    private readonly adminNotifications: AdminNotificationsService,
   ) {}
 
   // --- Back Office ---------------------------------------------------------
@@ -211,6 +213,7 @@ export class WebsiteAssistanceService {
             tx,
           );
           await this.record(this.staffActor(actor), ACTIONS.requested, created.id, actor.company.id, { reference: created.reference }, tx);
+          await this.adminNotifications.websiteRequested({ id: created.id, reference: created.reference, companyName: actor.company.name }, tx);
           return created;
         });
         return toRequestView(request);

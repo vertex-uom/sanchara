@@ -27,6 +27,12 @@ export interface NotificationItemData {
   expiresAt?: string;
 }
 
+/** What a bell's "load" server action returns: the feed, or why it couldn't be loaded. */
+export type NotificationFeedResult = { ok: true; notifications: NotificationItemData[]; unreadCount: number } | { ok: false; message: string };
+
+/** What a bell's "mark as read" server actions return. */
+export type NotificationChangeResult = { ok: boolean };
+
 /** Every piece of visible or screen-reader text the components render. */
 export interface NotificationLabels {
   /** Accessible name of the bell, e.g. "Notifications, 3 unread". */

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminNotificationsModule } from '../admin-notifications/admin-notifications.module.js';
 import { AnnouncementsModule } from '../announcements/announcements.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
@@ -11,6 +12,7 @@ import { WebsiteModule } from '../website/website.module.js';
 import { AccountsController } from './accounts.controller.js';
 import { AccountsRepository } from './accounts.repository.js';
 import { AccountsService } from './accounts.service.js';
+import { AdminNotificationsController } from './admin-notifications.controller.js';
 import { AdminUsersController } from './admin-users.controller.js';
 import { ContactMessagesController } from './contact-messages.controller.js';
 import { AnnouncementsController } from './announcements.controller.js';
@@ -26,8 +28,8 @@ import { WebsiteRequestsController } from './website-requests.controller.js';
 // Must never import guests, reservations, enquiries, payments or refund-log:
 // admins don't read bookings or guests. StaffModule also exports CompaniesModule.
 @Module({
-  imports: [AuthModule, StaffModule, PropertiesModule, SubscriptionsModule, DomainsModule, AuditModule, AnnouncementsModule, WebsiteModule, ContactModule],
-  controllers: [AccountsController, ContactMessagesController, PlatformAdminController, AdminUsersController, OverviewController, AnnouncementsController, WebsiteRequestsController],
+  imports: [AuthModule, StaffModule, PropertiesModule, SubscriptionsModule, DomainsModule, AuditModule, AnnouncementsModule, WebsiteModule, ContactModule, AdminNotificationsModule],
+  controllers: [AccountsController, ContactMessagesController, PlatformAdminController, AdminUsersController, OverviewController, AnnouncementsController, WebsiteRequestsController, AdminNotificationsController],
   providers: [AccountsService, AccountsRepository, OnboardingService, OnboardingRepository, AdminUsersService, OverviewService, OverviewRepository],
 })
 export class PlatformAdminModule {}

@@ -1,6 +1,6 @@
 "use server";
 
-import type { NotificationItemData } from "@/components/notifications/types";
+import type { NotificationChangeResult, NotificationFeedResult, NotificationItemData } from "@/components/notifications/types";
 import { ApiError, apiFetch } from "@/lib/api-client/server";
 import { readStaffToken } from "@/lib/auth/staff-session";
 
@@ -9,9 +9,6 @@ import { readStaffToken } from "@/lib/auth/staff-session";
 
 // GET /v1/notifications.
 type FeedResponse = { items: (NotificationItemData & { dismissible: boolean })[]; unreadCount: number };
-
-export type FeedResult = { ok: true; notifications: NotificationItemData[]; unreadCount: number } | { ok: false; message: string };
-export type ChangeResult = { ok: boolean };
 
 const SIGNED_OUT = "Sign in to see your notifications.";
 
@@ -30,7 +27,7 @@ function toItem(item: FeedResponse["items"][number]): NotificationItemData {
   };
 }
 
-export async function loadNotifications(): Promise<FeedResult> {
+export async function loadNotifications(): Promise<NotificationFeedResult> {
   const token = await readStaffToken();
   if (!token) return { ok: false, message: SIGNED_OUT };
   try {
@@ -42,7 +39,7 @@ export async function loadNotifications(): Promise<FeedResult> {
   }
 }
 
-async function change(path: string): Promise<ChangeResult> {
+async function change(path: string): Promise<NotificationChangeResult> {
   const token = await readStaffToken();
   if (!token) return { ok: false };
   try {
@@ -54,10 +51,10 @@ async function change(path: string): Promise<ChangeResult> {
   }
 }
 
-export async function markNotificationRead(id: string): Promise<ChangeResult> {
+export async function markNotificationRead(id: string): Promise<NotificationChangeResult> {
   return change(`/v1/notifications/${encodeURIComponent(id)}/read`);
 }
 
-export async function markAllNotificationsRead(): Promise<ChangeResult> {
+export async function markAllNotificationsRead(): Promise<NotificationChangeResult> {
   return change("/v1/notifications/read-all");
 }

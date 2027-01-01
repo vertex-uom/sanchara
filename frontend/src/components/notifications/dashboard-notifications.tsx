@@ -4,17 +4,17 @@ import { useState } from "react";
 import { NotificationBell } from "./notification-bell";
 import { notificationLabels } from "./labels";
 import { createMockNotifications } from "./mock-data";
-import type { NotificationVariant } from "./types";
 
-// The Back Office bell is live (features/notifications); these two still use mock data.
+// The Back Office and admin bells are live (LiveNotifications); the traveller's
+// still uses mock data.
 type DashboardNotificationsProps = {
-  variant: Exclude<NotificationVariant, "backoffice">;
+  variant: "traveller";
 };
 
-// Notification bell for the admin and traveller dashboards, on mock data. Swap
-// the useState for their notifications API when it exists; the bell stays the same.
+// Notification bell for the traveller dashboard, on mock data. Replace with
+// LiveNotifications when the traveller notifications API exists.
 export function DashboardNotifications({ variant }: DashboardNotificationsProps) {
-  const [notifications, setNotifications] = useState(() => createMockNotifications(variant));
+  const [notifications, setNotifications] = useState(() => createMockNotifications());
   const unreadCount = notifications.filter((item) => !item.read).length;
 
   function markAsRead(id: string) {
