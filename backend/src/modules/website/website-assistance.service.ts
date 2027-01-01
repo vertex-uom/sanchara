@@ -119,6 +119,8 @@ const FIELD_WORDS: Record<string, string> = {
 
 const MAX_REFERENCE_TRIES = 5;
 
+const DUE_SOON_MS = 48 * 60 * 60 * 1000;
+
 const requestOpen = () =>
   new AppException(HttpStatus.CONFLICT, 'REQUEST_OPEN', 'You already have an open request with WEMIXT. Change that request instead.');
 const noOpenRequest = () => new AppException(HttpStatus.NOT_FOUND, 'NO_OPEN_REQUEST', 'There is no open request to change.');
@@ -265,6 +267,12 @@ export class WebsiteAssistanceService {
       counts: { requested: counts.REQUESTED, 'in-progress': counts.IN_PROGRESS, review: counts.REVIEW },
       assignees: assignees.map(({ id, fullName }) => ({ id, name: fullName })),
     };
+  }
+
+  // Counts only: open requests, and those due within 48 hours or overdue.
+  async openSummary(now = new Date()): Promise<{ open: number; dueSoon: number }> {
+    const [counts, dueSoon] = await Promise.all([this.repository.openCounts(), this.repository.countOpenDueBefore(new Date(now.getTime() + DUE_SOON_MS))]);
+    return { open: counts.REQUESTED + counts.IN_PROGRESS + counts.REVIEW, dueSoon };
   }
 
   async detail(id: string): Promise<WebsiteRequestDetailView> {

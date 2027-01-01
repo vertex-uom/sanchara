@@ -1,3 +1,4 @@
+import "server-only";
 import { connection } from "next/server";
 import type { Money } from "@/lib/format/money";
 import { DAY_MS } from "@/lib/format/dates";

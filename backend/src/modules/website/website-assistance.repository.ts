@@ -88,6 +88,11 @@ export class WebsiteAssistanceRepository {
     return counts;
   }
 
+  // Open requests due before `before`, overdue ones included.
+  countOpenDueBefore(before: Date) {
+    return this.prisma.websiteAssistanceRequest.count({ where: { ...OPEN, dueAt: { lt: before } } });
+  }
+
   // Team members holding at least one open request (for the Assignee filter).
   openAssignees() {
     return this.prisma.platformAdmin.findMany({

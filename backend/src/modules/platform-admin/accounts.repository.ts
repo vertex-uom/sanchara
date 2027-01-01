@@ -116,6 +116,10 @@ export class AccountsRepository {
     return this.prisma.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' }, select: { code: true, name: true } });
   }
 
+  countEnforcement() {
+    return this.prisma.companyStatusChange.count({ where: ENFORCEMENT_WHERE });
+  }
+
   // Suspensions and reactivations, newest first; one company's when companyId is given.
   async enforcement(skip: number, take: number, companyId?: string) {
     const where = { ...ENFORCEMENT_WHERE, ...(companyId ? { companyId } : {}) };

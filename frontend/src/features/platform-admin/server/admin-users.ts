@@ -1,3 +1,4 @@
+import "server-only";
 import { connection } from "next/server";
 import { adminFetch } from "@/lib/auth/admin";
 import { colomboDateKey, DAY_MS, HOUR_MS } from "@/lib/format/dates";

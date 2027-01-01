@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api-client/server";
 import { readAdminToken } from "./admin-session";
@@ -20,7 +21,8 @@ export const ADMIN_SIGN_IN_PATH = "/sign-in";
 
 // The signed-in admin, or null. A stale cookie (session ended on the server)
 // reads as signed out. Two-step verification is not enforced yet (API TODO).
-export async function getCurrentAdmin(): Promise<AdminUser | null> {
+// Once per request, however many components ask.
+export const getCurrentAdmin = cache(async (): Promise<AdminUser | null> => {
   const token = await readAdminToken();
   if (!token) return null;
   try {
@@ -31,7 +33,7 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
-}
+});
 
 // For every console page: signed-out visitors go to the admin sign-in.
 export async function requireAdmin(): Promise<AdminUser> {

@@ -1,3 +1,4 @@
+import "server-only";
 import { connection } from "next/server";
 import { DAY_MS } from "@/lib/format/dates";
 import type { CompanyPlan, CustomDomain, CustomDomainStatus, DomainSettings, Paged, PlanDefinition, WebsiteTemplate } from "../types";

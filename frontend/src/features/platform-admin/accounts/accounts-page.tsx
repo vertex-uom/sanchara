@@ -5,8 +5,8 @@ import { AdminPageHeader } from "../components/page-header";
 import { AdminSubTabs } from "../components/sub-tabs";
 import { AdminButton, AdminSkeleton } from "../components/ui";
 import { adminNavItem } from "../nav";
-import { countEnforcementEntries, getCompanyFilterOptions, listCompanies } from "../server/companies";
-import { countOpenWebsiteRequests } from "../server/website-requests";
+import { getAccountsSummary, getCompanyFilterOptions } from "../server/companies";
+import type { CompanyFilters } from "../types";
 import { AccountKpis } from "./account-kpis";
 import { CompaniesTable } from "./companies-table";
 import { CompanyDetail, DetailPlaceholder } from "./company-detail";
@@ -84,14 +84,13 @@ async function Workspace({ searchParams, params }: Props) {
     );
   }
 
-  const options = await getCompanyFilterOptions();
   return (
     <>
       <SubTabs active={tab} />
       {/* Below xl an open company takes the whole screen: metrics and filters step aside. */}
       <div className={selectedId ? "hidden xl:contents" : "contents"}>
         <AccountKpis />
-        <FiltersBar filters={filters} options={options} />
+        <Filters filters={filters} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,704fr)_minmax(0,400fr)]">
         <CompaniesTable filters={filters} selectedId={selectedId} className={selectedId ? "hidden xl:block" : undefined} />
@@ -101,16 +100,21 @@ async function Workspace({ searchParams, params }: Props) {
   );
 }
 
+// Its own component so the options load alongside the KPIs and the table, not before them.
+async function Filters({ filters }: { filters: CompanyFilters }) {
+  return <FiltersBar filters={filters} options={await getCompanyFilterOptions()} />;
+}
+
 async function SubTabs({ active }: { active: AccountsTab }) {
-  const [companies, log, requests] = await Promise.all([listCompanies({ q: "", status: "all", plan: "", region: "", period: "all", sort: "newest", page: 1 }), countEnforcementEntries(), countOpenWebsiteRequests()]);
+  const summary = await getAccountsSummary();
   return (
     <AdminSubTabs
       label="Accounts sections"
       active={active}
       tabs={[
-        { key: "companies", label: "Companies", count: companies.total, href: companiesHref() },
-        { key: "enforcement", label: "Enforcement log", count: log, href: enforcementHref() },
-        { key: "websites", label: "Website requests", count: requests.total, href: websiteRequestsHref() },
+        { key: "companies", label: "Companies", count: summary.total, href: companiesHref() },
+        { key: "enforcement", label: "Enforcement log", count: summary.enforcementEntries, href: enforcementHref() },
+        { key: "websites", label: "Website requests", count: summary.websiteRequests.open, href: websiteRequestsHref() },
       ]}
     />
   );

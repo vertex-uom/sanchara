@@ -1,3 +1,4 @@
+import "server-only";
 import { ApiError } from "@/lib/api-client/server";
 import { adminFetch } from "@/lib/auth/admin";
 import type { Announcement, AnnouncementAudience, AnnouncementStatus, AnnouncementType, Paged } from "../types";

@@ -1,3 +1,4 @@
+import "server-only";
 import { adminFetch } from "@/lib/auth/admin";
 import type { CompanyPlan, OnboardingItem, OnboardingKpi, Paged } from "../types";
 import type { GeneratedCompany } from "./accounts";

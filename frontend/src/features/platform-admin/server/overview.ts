@@ -1,13 +1,15 @@
+import "server-only";
 import { ApiError } from "@/lib/api-client/server";
 import { adminFetch } from "@/lib/auth/admin";
 import type { Money } from "@/lib/format/money";
 import type { AdminActivity, OverviewKpi, RecentCompany, WorkQueue } from "../types";
+import { getAccountsSummary } from "./companies";
 import { getOnboardingCounts } from "./onboarding";
 import { readProvinceFilter } from "./province-filter";
 
-// Platform Overview. The four cards' figures come from the API; the "vs last
-// month" deltas and the other sections are still fixtures. Nothing here
-// touches bookings, guests, enquiries or payments.
+// Platform Overview. The four cards' figures and the work queues come from the
+// API; the "vs last month" deltas, recent activity and recent companies are
+// still fixtures. Nothing here touches bookings, guests, enquiries or payments.
 
 // GET /v1/admin/overview/summary.
 type OverviewSummary = {
@@ -81,10 +83,15 @@ export async function getOverviewKpis(): Promise<OverviewKpi[]> {
 }
 
 export async function getWorkQueues(): Promise<WorkQueue[]> {
-  const onboarding = await getOnboardingCounts();
+  const [onboarding, { websiteRequests }] = await Promise.all([getOnboardingCounts(), getAccountsSummary()]);
   return [
     { key: "awaiting-owners", count: onboarding.awaiting, flag: onboarding.expired > 0 ? { label: `${onboarding.expired} expired`, tone: "warning" } : null, note: "resend or regenerate credentials" },
-    { key: "website-requests", count: 9, flag: { label: "2 due in 48h", tone: "warning" }, note: "avg. 3.5 days" },
+    {
+      key: "website-requests",
+      count: websiteRequests.open,
+      flag: websiteRequests.dueSoon > 0 ? { label: `${websiteRequests.dueSoon} due in 48h`, tone: "warning" } : null,
+      note: "sent from the Back Office",
+    },
   ];
 }
 

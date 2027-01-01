@@ -1,9 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { ApiError } from "@/lib/api-client/server";
 import { adminFetch } from "@/lib/auth/admin";
 import { colomboDateKey, formatDateOnly } from "@/lib/format/dates";
 import type { AccountKpi, CompanyAccount, CompanyAccountDetail, CompanyAccountStatus, CompanyFilters, EnforcementEntry, Paged } from "../types";
-import { countOpenWebsiteRequests } from "./website-requests";
 
 // Accounts & Enforcement from the API (/v1/admin/companies, /v1/admin/enforcement).
 
@@ -131,17 +131,26 @@ export async function listEnforcementLogPage(page: number): Promise<Paged<Enforc
   return adminFetch<Paged<EnforcementEntry>>(`/v1/admin/enforcement${page > 1 ? `?page=${page}` : ""}`);
 }
 
-export async function countEnforcementEntries(): Promise<number> {
-  return (await listEnforcementLogPage(1)).total;
-}
+// GET /v1/admin/companies/summary.
+type AccountsSummary = {
+  total: number;
+  active: number;
+  pendingSetup: number;
+  suspendedByAdmin: number;
+  suspendedNonPayment: number;
+  joinedLast30Days: number;
+  enforcementEntries: number;
+  // Open requests; dueSoon = due within 48 hours or overdue.
+  websiteRequests: { open: number; dueSoon: number };
+};
+
+// Every count the Accounts tab shows. One API call per request, shared by the
+// section tabs, the KPIs and the Overview work queue.
+export const getAccountsSummary = cache((): Promise<AccountsSummary> => adminFetch<AccountsSummary>("/v1/admin/companies/summary"));
 
 export async function getAccountKpis(): Promise<AccountKpi[]> {
-  const [summary, requests] = await Promise.all([
-    adminFetch<{ total: number; active: number; pendingSetup: number; suspendedByAdmin: number; suspendedNonPayment: number; joinedLast30Days: number }>(
-      "/v1/admin/companies/summary",
-    ),
-    countOpenWebsiteRequests(),
-  ]);
+  const summary = await getAccountsSummary();
+  const requests = summary.websiteRequests;
   const suspended = summary.suspendedByAdmin + summary.suspendedNonPayment;
   const activeShare = summary.total ? Math.round((summary.active / summary.total) * 100) : 0;
   return [
@@ -153,6 +162,6 @@ export async function getAccountKpis(): Promise<AccountKpi[]> {
       chip: summary.suspendedByAdmin ? { label: `${summary.suspendedByAdmin} by admin`, tone: "danger" } : null,
       note: `${summary.suspendedNonPayment} for non-payment · access restored on payment`,
     },
-    { key: "website-requests", count: requests.total, chip: requests.dueSoon > 0 ? { label: `${requests.dueSoon} due in 48h`, tone: "warning" } : null, note: "Sent from the Back Office" },
+    { key: "website-requests", count: requests.open, chip: requests.dueSoon > 0 ? { label: `${requests.dueSoon} due in 48h`, tone: "warning" } : null, note: "Sent from the Back Office" },
   ];
 }

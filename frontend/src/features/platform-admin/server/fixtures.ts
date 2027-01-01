@@ -1,3 +1,4 @@
+import "server-only";
 // Helpers shared by the TEMPORARY platform-admin fixtures. Deleted together
 // with the fixtures once the API exists.
 

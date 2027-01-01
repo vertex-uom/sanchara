@@ -17,7 +17,7 @@ export class AccountsController {
     return this.accounts.list(query);
   }
 
-  // Counts by status, for the KPIs.
+  // Counts for the KPIs and the section tabs: companies by status, enforcement entries, open website requests.
   @Get('companies/summary')
   summary() {
     return this.accounts.summary();

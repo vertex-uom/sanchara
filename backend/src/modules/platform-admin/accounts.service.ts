@@ -7,6 +7,7 @@ import type { CompanyStatus } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AdminProfile } from '../auth/admins/admins.service.js';
 import { CompaniesService, type CompanyStatusName } from '../companies/companies.service.js';
+import { WebsiteAssistanceService } from '../website/website-assistance.service.js';
 import { AccountsRepository, type CompanyDetailRecord, type CompanyRowRecord, type EnforcementRecord } from './accounts.repository.js';
 import type { CompanyStatusFilter } from './dto/accounts.dto.js';
 
@@ -110,6 +111,7 @@ export class AccountsService {
     private readonly prisma: PrismaService,
     private readonly repository: AccountsRepository,
     private readonly companies: CompaniesService,
+    private readonly websiteRequests: WebsiteAssistanceService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
   ) {}
@@ -131,10 +133,13 @@ export class AccountsService {
     return { items: rows.map(toRow), total, page, pageSize: COMPANY_PAGE_SIZE };
   }
 
+  // Every count the Accounts tab shows (KPIs and the three section tabs), in one call.
   async summary() {
-    const [counts, joinedLast30Days] = await Promise.all([
+    const [counts, joinedLast30Days, enforcementEntries, websiteRequests] = await Promise.all([
       this.repository.statusCounts(),
       this.repository.countJoinedSince(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)),
+      this.repository.countEnforcement(),
+      this.websiteRequests.openSummary(),
     ]);
     return {
       total: counts.ACTIVE + counts.PENDING_SETUP + counts.SUSPENDED_BY_ADMIN + counts.SUSPENDED_NON_PAYMENT,
@@ -143,6 +148,8 @@ export class AccountsService {
       suspendedByAdmin: counts.SUSPENDED_BY_ADMIN,
       suspendedNonPayment: counts.SUSPENDED_NON_PAYMENT,
       joinedLast30Days,
+      enforcementEntries,
+      websiteRequests,
     };
   }
 

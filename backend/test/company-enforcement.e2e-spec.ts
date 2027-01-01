@@ -104,6 +104,8 @@ describe('Accounts and company enforcement (e2e)', () => {
       suspendedByAdmin: 0,
       suspendedNonPayment: 0,
       joinedLast30Days: 3,
+      enforcementEntries: 0,
+      websiteRequests: { open: 0, dueSoon: 0 },
     });
     expect((await get('/admin/companies/options', adminToken).expect(200)).body.towns).toEqual(['Bentota', 'Ella', 'Galle']);
     await get('/admin/companies').expect(401);
@@ -151,6 +153,7 @@ describe('Accounts and company enforcement (e2e)', () => {
     const log = (await get('/admin/enforcement', adminToken).expect(200)).body;
     expect(log).toMatchObject({ total: 2, page: 1 });
     expect(log.items[0]).toMatchObject({ companyId, companyName: 'Hotel palm', kind: 'reactivated' });
+    expect((await get('/admin/companies/summary', adminToken).expect(200)).body.enforcementEntries).toBe(2);
 
     const audit = await prisma.auditEntry.findMany({ where: { entityId: companyId, action: { startsWith: 'company.' } }, orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }] });
     expect(audit.map((entry) => entry.action)).toEqual(['company.owner_invite_accepted', 'company.suspended', 'company.reactivated']);

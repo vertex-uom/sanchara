@@ -1,3 +1,4 @@
+import "server-only";
 import { connection } from "next/server";
 import { colomboDateKey, DAY_MS } from "@/lib/format/dates";
 import type { CompanyAccount, CompanyAccountStatus, CompanyPlan, EnforcementEntry } from "../types";

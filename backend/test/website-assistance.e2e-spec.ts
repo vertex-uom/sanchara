@@ -186,6 +186,25 @@ describe('Website assistance (e2e)', () => {
     expect(await prisma.websiteAssistanceRequest.count()).toBe(0);
   });
 
+  it('the Accounts summary counts open requests and those due within 48 hours', async () => {
+    const { owner } = await company('palm');
+    const { owner: other } = await company('lagoon');
+    const summary = async () => (await get('/admin/companies/summary', adminToken).expect(200)).body.websiteRequests;
+    expect(await summary()).toEqual({ open: 0, dueSoon: 0 });
+
+    const palm = (await post('/website/assistance-request', REQUEST, owner).expect(201)).body.request;
+    await post('/website/assistance-request', { ...REQUEST, timing: 'no-rush' }, other).expect(201);
+    // Due in a week, and no due date: neither is due soon.
+    expect(await summary()).toEqual({ open: 2, dueSoon: 0 });
+
+    await prisma.websiteAssistanceRequest.update({ where: { id: palm.id }, data: { dueAt: new Date(Date.now() + DAY_MS) } });
+    expect(await summary()).toEqual({ open: 2, dueSoon: 1 });
+
+    // Published requests are closed: not counted.
+    await put(`/admin/website-requests/${palm.id}/status`, { status: 'published' }, adminToken).expect(200);
+    expect(await summary()).toEqual({ open: 1, dueSoon: 0 });
+  });
+
   it('the platform team lists, filters, assigns, moves and notes requests', async () => {
     const { owner, companyId } = await company('palm');
     const { owner: other } = await company('lagoon');
