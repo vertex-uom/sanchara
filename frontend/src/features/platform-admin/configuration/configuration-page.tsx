@@ -4,14 +4,14 @@ import { AdminPageHeader } from "../components/page-header";
 import { AdminSubTabs } from "../components/sub-tabs";
 import { AdminSkeleton } from "../components/ui";
 import { adminNavItem } from "../nav";
-import { getCustomDomainCounts, getPlans, listWebsiteTemplates } from "../server/configuration";
+import { getPlans, listWebsiteTemplates } from "../server/configuration";
 import { DomainsTab } from "./domains-tab";
 import { PlansTab } from "./plans-tab";
 import { configurationHref, parseTab, type ConfigurationTab } from "./search-params";
 import { TemplatesTab } from "./templates-tab";
 
-// Platform Configuration: what the platform team configures through its own
-// modules: plans (subscriptions), hosts (domains) and website templates
+// Platform Configuration, from the API: plans (subscriptions; admins change
+// their price and limits here), hosts (domains) and website templates
 // (website). Regions, currencies, master data, notification templates,
 // feature flags and integrations from the design have no module behind them
 // and are intentionally absent. The active tab lives in the URL.
@@ -39,14 +39,14 @@ async function Workspace({ searchParams }: { searchParams: Promise<SearchParams>
 }
 
 async function SubTabs({ active }: { active: ConfigurationTab }) {
-  const [plans, domains, templates] = await Promise.all([getPlans(), getCustomDomainCounts(), listWebsiteTemplates()]);
+  const [plans, templates] = await Promise.all([getPlans(), listWebsiteTemplates()]);
   return (
     <AdminSubTabs
       label="Platform Configuration sections"
       active={active}
       tabs={[
         { key: "plans", label: "Plans", count: plans.length, href: configurationHref("plans") },
-        { key: "domains", label: "Domains", count: domains.all, href: configurationHref("domains") },
+        { key: "domains", label: "Domains", href: configurationHref("domains") },
         { key: "templates", label: "Website templates", count: templates.length, href: configurationHref("templates") },
       ]}
     />

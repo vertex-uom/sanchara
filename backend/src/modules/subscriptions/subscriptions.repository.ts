@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Db } from '../../common/prisma/db.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import type { PlanTerms } from './plan.rules.js';
 
 const INVOICE = { recordedBy: { select: { fullName: true } } } as const satisfies Prisma.SubscriptionInvoiceInclude;
 
@@ -30,8 +31,21 @@ export class SubscriptionsRepository {
     return this.prisma.plan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
   }
 
-  findPlanByCode(code: string) {
-    return this.prisma.plan.findUnique({ where: { code } });
+  findPlanByCode(code: string, db: Db = this.prisma) {
+    return db.plan.findUnique({ where: { code } });
+  }
+
+  // Companies on each plan (current subscriptions), by plan id.
+  async companiesByPlan(): Promise<Map<number, number>> {
+    const rows = await this.prisma.subscription.groupBy({ by: ['planId'], where: { endedAt: null }, _count: { _all: true } });
+    return new Map(rows.map((row) => [row.planId, row._count._all]));
+  }
+
+  // Sets the plan's terms only if they are still `before`; false when another
+  // admin changed the plan meanwhile.
+  async changePlanTerms(id: number, before: PlanTerms, after: PlanTerms, db: Db) {
+    const { count } = await db.plan.updateMany({ where: { id, ...before }, data: after });
+    return count === 1;
   }
 
   create(subscription: { companyId: string; planId: number; trialDays: number }, db: Db = this.prisma) {

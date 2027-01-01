@@ -260,8 +260,16 @@ model Plan {
   sortOrder         Int            @map("sort_order") @db.SmallInt
   isActive          Boolean        @default(true) @map("is_active")
   // Staff accounts a company on this plan may have (active and invited);
-  // null = no limit. PLACEHOLDER values until plan limits are decided.
+  // null = no limit. Enforced when staff are invited.
   staffLimit        Int?           @map("staff_limit") @db.SmallInt
+  // One line about who the plan is for.
+  tagline           String         @default("") @db.VarChar(120)
+  // Properties and units a company on this plan may have; null = no limit.
+  // Shown only: nothing enforces them yet.
+  propertyLimit     Int?           @map("property_limit") @db.SmallInt
+  unitLimit         Int?           @map("unit_limit") @db.SmallInt
+  // Names of the reports the plan includes, in display order. Shown only.
+  reports           String[]       @default([]) @db.VarChar(60)
   subscriptions     Subscription[]
 
   @@map("plans")

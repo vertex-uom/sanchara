@@ -5,10 +5,11 @@ import { AdminCard, AdminChip, AdminSkeleton } from "../components/ui";
 import { ICON_STROKE } from "../sidebar-modes";
 import { getPlans } from "../server/configuration";
 import { PlatformRules } from "./platform-rules";
+import { EditPlanDialog } from "./edit-plan-dialog";
 import { formatLimit } from "./status";
 
-// Plans tab: the three plans side by side, read-only (prices and limits are
-// still open in the architecture), then the platform rules.
+// Plans tab: the plans on offer side by side, each with a dialog to change
+// its price and limits, then the platform rules.
 export function PlansTab() {
   return (
     <>
@@ -31,21 +32,24 @@ async function PlanCards() {
     <>
       <ul className="grid gap-4 md:grid-cols-3">
         {plans.map((plan) => (
-          <li key={plan.id}>
-            <AdminCard aria-labelledby={`plan-${plan.id}-title`} className="flex h-full flex-col gap-4">
+          <li key={plan.code}>
+            <AdminCard aria-labelledby={`plan-${plan.code}-title`} className="flex h-full flex-col gap-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 id={`plan-${plan.id}-title`} className="text-base font-semibold text-admin-heading">
+                  <h3 id={`plan-${plan.code}-title`} className="text-base font-semibold text-admin-heading">
                     {plan.name}
                   </h3>
                   <AdminChip tone="neutral">{plan.companies.toLocaleString("en-US")} companies</AdminChip>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-snug text-admin-muted-text">{plan.tagline}</p>
               </div>
-              <p className="flex items-baseline gap-1.5">
-                <span className="text-[26px] leading-none font-semibold text-admin-heading tabular-nums">{formatMoney(plan.monthlyPrice)}</span>
-                <span className="text-[11.5px] text-admin-muted-text">/ month</span>
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-baseline gap-1.5">
+                  <span className="text-[26px] leading-none font-semibold text-admin-heading tabular-nums">{formatMoney(plan.monthlyPrice)}</span>
+                  <span className="text-[11.5px] text-admin-muted-text">/ month</span>
+                </p>
+                <EditPlanDialog plan={plan} />
+              </div>
               <dl className="flex flex-col gap-2 text-[12.5px] font-medium text-admin-heading">
                 <div className="flex items-center gap-2.5">
                   <Building2 aria-hidden="true" strokeWidth={ICON_STROKE} className="size-4.5 shrink-0 text-admin-icon" />
@@ -78,7 +82,9 @@ async function PlanCards() {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11.5px] text-admin-muted-text">Prices, limits and the reports per plan are read from configuration. They are still open in the architecture; nothing here is hard-coded in the apps.</p>
+      <p className="mt-3 text-[11.5px] text-admin-muted-text">
+        The staff limit is checked when a company invites staff. Property and unit limits and the reports per plan are shown only; nothing enforces them yet.
+      </p>
     </>
   );
 }

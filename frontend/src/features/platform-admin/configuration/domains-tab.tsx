@@ -12,9 +12,9 @@ import { configurationHref } from "./search-params";
 import { CUSTOM_DOMAIN_STATUS_META } from "./status";
 
 // Domains tab: the custom domains companies have pointed at the platform
-// (checked automatically; nothing to press), above the fixed platform hosts
-// and the subdomains companies cannot take. The table takes the full width
-// so its four columns fit without scrolling at 1440.
+// (none yet: companies can't add one), above the fixed platform hosts and
+// the subdomains companies cannot take. The table takes the full width so
+// its four columns fit without scrolling at 1440.
 export function DomainsTab({ page }: { page: number }) {
   return (
     <div className="flex flex-col gap-4">
@@ -40,7 +40,7 @@ function CustomDomains({ page }: { page: number }) {
 }
 
 async function CustomDomainsBody({ page }: { page: number }) {
-  const [result, counts, settings] = await Promise.all([listCustomDomains(page), getCustomDomainCounts(), getDomainSettings()]);
+  const [result, counts] = await Promise.all([listCustomDomains(page), getCustomDomainCounts()]);
   const now = new Date();
   const attention = counts.pending + counts.failed;
 
@@ -54,7 +54,7 @@ async function CustomDomainsBody({ page }: { page: number }) {
         action={attention > 0 ? <AdminChip tone={counts.failed > 0 ? "danger" : "warning"}>{attention} need DNS</AdminChip> : null}
       />
       <p className="-mt-1.5 mb-3.5 text-[11.5px] text-admin-muted-text">
-        Owners add these in Back Office. DNS and certificates are checked automatically every {settings.checkIntervalMinutes} minutes until the domain verifies; there is nothing to do here.
+        Companies can&apos;t add a custom domain yet. When they can, each one is listed here with the result of its DNS check.
       </p>
 
       {result.items.length === 0 ? (
@@ -135,7 +135,7 @@ async function PlatformHostsBody() {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[11.5px] leading-snug text-admin-muted-text">Each company gets a subdomain when it is approved; custom domains are added on top and resolve to the same site.</p>
+      <p className="mt-3 text-[11.5px] leading-snug text-admin-muted-text">Each company gets its subdomain when it is created.</p>
     </>
   );
 }

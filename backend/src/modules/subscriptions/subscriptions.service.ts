@@ -4,11 +4,28 @@ import type { Db } from '../../common/prisma/db.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import { accessEndsOn, addDays, type BillingState, billingState, colomboDay, invoiceNumber, MAX_TRIAL_DAYS, paidPeriod, toDateKey, trialEnd } from './billing.rules.js';
+import type { Plan } from '../../generated/prisma/client.js';
+import { planAuditId, type PlanChanges, planChanges, planPriceText, type PlanTerms, termsOf } from './plan.rules.js';
 import { type InvoiceRecord, SubscriptionsRepository } from './subscriptions.repository.js';
 
 export type Money = { amountMinor: number; currency: string };
 
 export type PlanOption = { code: string; name: string; monthlyPrice: Money };
+
+// A plan as the platform team sees it in Platform Configuration.
+export type PlanView = {
+  code: string;
+  name: string;
+  tagline: string;
+  monthlyPrice: Money;
+  // The price as a form takes it, e.g. "6900" or "6900.50".
+  monthlyPriceText: string;
+  // null = no limit. Only the staff limit is enforced today.
+  limits: { properties: number | null; units: number | null; staffAccounts: number | null };
+  reports: string[];
+  // Companies whose current subscription is on the plan.
+  companies: number;
+};
 
 export type InvoiceView = {
   id: string;
@@ -43,6 +60,21 @@ const INVOICE_LIST_SIZE = 24;
 
 const noSubscription = () => new AppException(HttpStatus.CONFLICT, 'NO_SUBSCRIPTION', 'This company has no subscription to bill.');
 const changedMeanwhile = () => new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'The subscription was changed meanwhile. Reload and try again.');
+const noPlan = () => new AppException(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'That plan does not exist.');
+const planChangedMeanwhile = () => new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'The plan was changed meanwhile. Reload and try again.');
+
+function toPlanView(plan: Plan, companies: number): PlanView {
+  return {
+    code: plan.code,
+    name: plan.name,
+    tagline: plan.tagline,
+    monthlyPrice: { amountMinor: plan.monthlyPriceMinor, currency: plan.currency },
+    monthlyPriceText: planPriceText(plan.monthlyPriceMinor),
+    limits: { properties: plan.propertyLimit, units: plan.unitLimit, staffAccounts: plan.staffLimit },
+    reports: plan.reports,
+    companies,
+  };
+}
 
 function toInvoiceView(invoice: InvoiceRecord): InvoiceView {
   return {
@@ -84,6 +116,25 @@ export class SubscriptionsService {
   async findSelectablePlan(code: string) {
     const plan = await this.repository.findPlanByCode(code);
     return plan?.isActive ? plan : null;
+  }
+
+  // The plans on offer with their details and how many companies are on each.
+  async planCatalogue(): Promise<PlanView[]> {
+    const [plans, companies] = await Promise.all([this.repository.activePlans(), this.repository.companiesByPlan()]);
+    return plans.map((plan) => toPlanView(plan, companies.get(plan.id) ?? 0));
+  }
+
+  // Changes a plan's price and limits. The new price applies to payments
+  // recorded from now on (invoices keep their amount); a lower staff limit
+  // removes nobody, it only stops new invites. Runs in the caller's
+  // transaction. Returns what changed, for the audit log; empty when nothing did.
+  async changePlan(code: string, terms: PlanTerms, db: Db): Promise<{ auditId: string; changes: PlanChanges }> {
+    const plan = await this.repository.findPlanByCode(code, db);
+    if (!plan?.isActive) throw noPlan();
+    const before = termsOf(plan);
+    const changes = planChanges(before, terms);
+    if (Object.keys(changes).length > 0 && !(await this.repository.changePlanTerms(plan.id, before, terms, db))) throw planChangedMeanwhile();
+    return { auditId: planAuditId(plan.id), changes };
   }
 
   // The company's first subscription; the trial of `trialDays` starts when the

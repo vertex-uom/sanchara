@@ -471,18 +471,21 @@ export type ExchangeRate = {
 
 // ---------------------------------------------------------------------------
 // Platform Configuration: plans (subscriptions), domains and website
-// templates. Prices, limits and reports per plan are open in the
-// architecture, so the apps render whatever the API returns here.
+// templates, as GET /v1/admin/configuration returns them. Prices, limits and
+// reports per plan are configuration, so the apps render whatever it returns.
 
 export type PlanDefinition = {
-  id: CompanyPlan;
-  name: CompanyPlan;
+  // Plan code, e.g. "STANDARD".
+  code: string;
+  name: string;
   tagline: string;
   monthlyPrice: Money;
-  // null = no limit.
+  // The price as the edit form takes it, e.g. "6900" or "6900.50".
+  monthlyPriceText: string;
+  // null = no limit. Only the staff limit is enforced today.
   limits: { properties: number | null; units: number | null; staffAccounts: number | null };
   reports: string[];
-  // Companies currently on the plan (every status except closed).
+  // Companies whose current subscription is on the plan.
   companies: number;
 };
 
@@ -501,7 +504,7 @@ export type CustomDomain = {
   hostname: string;
   status: CustomDomainStatus;
   requestedAt: string;
-  // Last automatic DNS check.
+  // Last DNS check.
   checkedAt: string;
   // Why the last check failed, if it did.
   issue: string | null;
@@ -514,8 +517,6 @@ export type DomainSettings = {
   backOfficeHost: string;
   adminHost: string;
   reserved: ReservedSubdomain[];
-  // How often custom domains are re-checked, in minutes.
-  checkIntervalMinutes: number;
 };
 
 export type WebsiteTemplate = {

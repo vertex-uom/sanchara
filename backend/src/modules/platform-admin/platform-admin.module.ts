@@ -16,6 +16,8 @@ import { AdminNotificationsController } from './admin-notifications.controller.j
 import { AdminUsersController } from './admin-users.controller.js';
 import { ContactMessagesController } from './contact-messages.controller.js';
 import { AnnouncementsController } from './announcements.controller.js';
+import { ConfigurationController } from './configuration.controller.js';
+import { ConfigurationService } from './configuration.service.js';
 import { AdminUsersService } from './admin-users.service.js';
 import { OnboardingRepository } from './onboarding.repository.js';
 import { OnboardingService } from './onboarding.service.js';
@@ -29,7 +31,7 @@ import { WebsiteRequestsController } from './website-requests.controller.js';
 // admins don't read bookings or guests. StaffModule also exports CompaniesModule.
 @Module({
   imports: [AuthModule, StaffModule, PropertiesModule, SubscriptionsModule, DomainsModule, AuditModule, AnnouncementsModule, WebsiteModule, ContactModule, AdminNotificationsModule],
-  controllers: [AccountsController, ContactMessagesController, PlatformAdminController, AdminUsersController, OverviewController, AnnouncementsController, WebsiteRequestsController, AdminNotificationsController],
-  providers: [AccountsService, AccountsRepository, OnboardingService, OnboardingRepository, AdminUsersService, OverviewService, OverviewRepository],
+  controllers: [AccountsController, ContactMessagesController, PlatformAdminController, AdminUsersController, OverviewController, AnnouncementsController, WebsiteRequestsController, AdminNotificationsController, ConfigurationController],
+  providers: [AccountsService, AccountsRepository, OnboardingService, OnboardingRepository, AdminUsersService, OverviewService, OverviewRepository, ConfigurationService],
 })
 export class PlatformAdminModule {}

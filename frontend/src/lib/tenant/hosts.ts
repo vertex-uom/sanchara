@@ -32,6 +32,11 @@ export function resolveHost(rawHost: string): AppTarget {
   return { app: "site", host };
 }
 
+// The hosts the central site, Back Office and admin console are served on.
+export function appHosts() {
+  return { centralHost: `www.${PLATFORM_DOMAIN}`, backOfficeHost: BACKOFFICE_HOST, adminHost: ADMIN_HOST };
+}
+
 // Default company site host: {subdomain}.PLATFORM_DOMAIN.
 export function companySiteHost(subdomain: string): string {
   return `${subdomain}.${PLATFORM_DOMAIN}`;

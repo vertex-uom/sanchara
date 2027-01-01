@@ -3,7 +3,13 @@ import { AppConfig } from '../../common/config/app-config.service.js';
 
 // Subdomains of the platform domain that are not company sites (the database
 // refuses them too: companies_subdomain_reserved_check).
-export const RESERVED_SUBDOMAINS: readonly string[] = ['admin', 'backoffice', 'api', 'www'];
+const RESERVED = [
+  { name: 'admin', purpose: 'Admin console' },
+  { name: 'backoffice', purpose: 'Back Office for company staff' },
+  { name: 'api', purpose: 'Public API' },
+  { name: 'www', purpose: 'Central site and guest accounts' },
+] as const;
+export const RESERVED_SUBDOMAINS: readonly string[] = RESERVED.map((entry) => entry.name);
 const RESERVED_LABELS = new Set(RESERVED_SUBDOMAINS);
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -12,6 +18,14 @@ const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 export type SubdomainCheck = { valid: true } | { valid: false; reason: 'invalid' | 'reserved' };
+
+// What the platform team sees in Platform Configuration.
+export type DomainSettings = {
+  // Company sites live at {subdomain}.{platformDomain}.
+  platformDomain: string;
+  // Subdomains no company can take, and what each is used for.
+  reserved: { name: string; purpose: string }[];
+};
 
 // Host → company resolution. For now only config-based platform hosts; custom
 // domains are checked here once the domains table exists.
@@ -34,6 +48,10 @@ export class DomainsService {
 
   get platformDomain(): string {
     return this.config.platformDomain.toLowerCase();
+  }
+
+  settings(): DomainSettings {
+    return { platformDomain: this.platformDomain, reserved: RESERVED.map((entry) => ({ ...entry })) };
   }
 
   // Central site and {company}.PLATFORM_DOMAIN sites are valid redirect targets.
